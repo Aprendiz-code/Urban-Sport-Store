@@ -1,56 +1,66 @@
 # Pagos con Wompi
 
-**Estado:** existe una implementación local de payment links y webhook para Sandbox, junto con pruebas locales mockeadas y SQL. La integración de pago confirmado no está verificada mediante una E2E real; la correlación del webhook sigue bloqueada hasta demostrar un vínculo autenticado, único y verificable entre transacción, link, intento y pedido. No se habilitan llaves de producción.
+Referencias oficiales vigentes: [ambientes y llaves](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/), [links de pago](https://docs.wompi.co/docs/colombia/links-de-pago/), [seguimiento de transacciones](https://docs.wompi.co/docs/colombia/seguimiento-de-transacciones/) y [eventos/webhook](https://docs.wompi.co/docs/colombia/eventos/).
 
-## Flujo Sandbox
+**Estado:** implementación local de Payment Links, verificación del retorno, webhook y conciliación idempotente. Las pruebas de código son mockeadas; no se ejecutaron llamadas autenticadas, checkout real ni E2E con Wompi. El switch de sesiones debe permanecer ausente/false hasta validar Sandbox y autorizar Production.
+
+## Flujo de pago
 
 - `POST /api/orders` crea el pedido pendiente desde el backend.
-- `POST /api/orders/:id/payment-session` verifica propiedad, total y reserva; llama con la llave privada del servidor a `https://sandbox.wompi.co/v1/payment_links` y devuelve `checkoutUrl` solo si apunta a `https://checkout.wompi.co/l/`.
+- `POST /api/orders/:id/payment-session` verifica propiedad, perfil activo, correo, total COP y reserva; crea un Payment Link fijo, de un solo uso, con la llave privada y devuelve solo el `checkoutUrl` canonical `https://checkout.wompi.co/l/{id}`.
 - El checkout obtiene la sesión autenticada, crea el pedido y redirige al cliente a Wompi. No recibe ni almacena datos de tarjeta.
-- El código actual del webhook valida `transaction.updated` del ambiente `test` y el checksum SHA-256 con las propiedades enumeradas en `signature.properties`, el timestamp y `WOMPI_EVENTS_SECRET`. Antes de llamar al RPC de procesamiento, exige que `transaction.payment_link_id` no sea nulo, esté incluido entre las propiedades firmadas y encuentre una sesión persistida; esa ruta no está demostrada con un evento real de payment link.
-- Condicionado a que esa correlación sea válida, el código llama a `lookup_payment_link_session` para obtener la referencia interna y después a `process_verified_wompi_event`, que comprueba importe, moneda y estado y aplica idempotencia. Según el código actual, solo un evento correlacionado con estado `APPROVED` puede marcar pagado; `DECLINED`, `VOIDED` y `ERROR` no lo hacen. Esto describe el comportamiento implementado, no una capacidad E2E verificada.
-- Si `payment_link_id` es nulo, no está firmado o no se puede verificar el vínculo, no se aplica el pago. `transaction.reference`, SKU, retorno e ID del navegador no son fallbacks de correlación ni de aprobación.
+- En el Payment Link alojado no se crea una transacción desde el servidor ni se requiere `signature:integrity`; Wompi crea la transacción durante el checkout. No se recopilan credenciales de tarjeta.
+- El `redirect_url` allowlisted contiene `order_id`; el retorno del navegador entrega `id` de transacción al endpoint autenticado. El backend consulta `GET /transactions/{id}` con llave privada, compara ID, estado, importe COP y `payment_link_id`, y llama a `process_verified_wompi_event_by_provider_session`.
+- El webhook valida `transaction.updated`, ambiente, checksum SHA-256 con el orden dinámico de `signature.properties`, timestamp y secreto de eventos; luego vuelve a consultar Wompi y reconcilia mediante la misma RPC idempotente.
+- Si falta `payment_link_id`, no coincide la cuenta/importe, la consulta falla o el evento no está firmado, no se marca pagado. No se usan `success`/`approved` del navegador, SKU ni referencia del cliente como prueba.
 
 ## Variables de entorno
 
-Configurar solo en el backend:
+Configurar solo en variables server-side de Vercel; no crear archivos `.env` versionados:
 
 - `WOMPI_ENVIRONMENT=sandbox`
 - `WOMPI_API_BASE_URL=https://sandbox.wompi.co/v1`
 - `WOMPI_PUBLIC_KEY` (prefijo de prueba `pub_test_`)
 - `WOMPI_PRIVATE_KEY` (prefijo de prueba `prv_test_`)
-- `WOMPI_EVENTS_SECRET` (secreto de eventos Sandbox, diferente de la llave privada)
+- `WOMPI_SANDBOX_EVENTS_SECRET` (`test_events_`, distinto de la llave privada)
+- `WOMPI_SANDBOX_RETURN_URL` y `WOMPI_SANDBOX_RETURN_ORIGINS` (origen HTTPS exacto allowlisted)
+- `WOMPI_PAYMENT_SESSIONS_ENABLED=true` solo durante una prueba aprobada; ausente/false mantiene el flujo cerrado
+- `WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID` limita la habilitación Production a un UUID
+
+Para Production, seleccionar explícitamente `WOMPI_ENVIRONMENT=production`, `WOMPI_API_BASE_URL_PRODUCTION=https://production.wompi.co/v1`, `WOMPI_PUBLIC_KEY_PRODUCTION` (`pub_prod_`), `WOMPI_PRIVATE_KEY_PRODUCTION` (`prv_prod_`), `WOMPI_EVENTS_KEY_PRODUCTION` (`prod_events_`), `WOMPI_RETURN_URL_PRODUCTION`, `WOMPI_RETURN_ORIGINS_PRODUCTION` y `WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID`. La firma de integridad (`prod_integrity_`) solo se configura para un flujo Widget/Web Checkout que la utilice; este Payment Link alojado no la consume.
 
 El webhook debe configurarse en la cuenta Sandbox de Wompi como URL HTTPS pública terminada en `/api/webhooks/wompi`. `localhost` no puede recibir notificaciones desde Wompi. Mantener secretos de producción separados y fuera del cliente.
 
 ## Pruebas y límites conocidos
 
-Las pruebas unitarias de aplicación mockean Wompi y Supabase; cubren la creación del link, validación del checksum, estados y rechazos, pero no prueban la integración con el proveedor. Los tests SQL locales de `supabase-staging/supabase/tests/` ejercitan esquema, permisos y funciones con fixtures; no demuestran que Wompi emita un evento correlacionable ni que llegue al webhook. No se ha ejecutado una E2E real de Sandbox: queda pendiente de aprobación y requeriría el secreto de eventos solo en el backend de staging y un endpoint HTTPS configurado en Wompi Sandbox. No requiere configurar el entorno local.
+Las pruebas unitarias mockean Wompi y Supabase; no prueban credenciales, entrega real del webhook ni la correlación E2E. Los tests SQL de staging ejercitan las RPCs y la idempotencia con fixtures, no datos del proveedor. No se ha ejecutado una prueba real de Sandbox ni Production.
 
-No pasar a producción hasta configurar un webhook independiente de producción, verificar sus secretos y llaves en el entorno de despliegue, completar pruebas de aprobado/rechazado/void/error, reintentos, duplicados y conciliación, y revisar RLS, alertas, retención y reembolsos. Nunca declarar una compra pagada desde el navegador ni antes del evento autenticado.
+No habilitar Production hasta confirmar manualmente credenciales Production, URL de retorno y webhook en Wompi, completar pruebas Sandbox aprobadas y autorizar por separado el switch. La implementación no verifica por sí sola el runtime de deployments existentes. Nunca declarar pago aprobado desde el navegador.
 
 ## Preparación local para staging (pendiente de aprobación)
 
-La URL de retorno es opcional. Cuando se autorice configurar únicamente el deployment Preview dedicado a staging, documentar allí estos valores usando el hostname HTTPS de ese Preview; estos ejemplos son placeholders y no deben copiarse literalmente:
+Para Sandbox el retorno HTTPS es opcional y debe estar allowlisted; para Production es obligatorio antes de crear el Payment Link. Configura únicamente el hostname HTTPS del ambiente correspondiente. Estos ejemplos son placeholders:
 
 ```dotenv
 WOMPI_SANDBOX_RETURN_URL=https://<hostname-preview-staging>/checkout/return
 WOMPI_SANDBOX_RETURN_ORIGINS=https://<hostname-preview-staging>
+WOMPI_RETURN_URL_PRODUCTION=https://<hostname-production>/checkout/return
+WOMPI_RETURN_ORIGINS_PRODUCTION=https://<hostname-production>
 ```
 
-La allowlist admite una lista separada por comas de orígenes canónicos HTTPS, sin ruta, barra final, puerto, query ni fragmento. La URL de retorno debe usar exactamente uno de esos orígenes y la ruta `/checkout/return`, sin credenciales, puerto, query ni fragmento. Si falta cualquiera de las variables o no coincide la validación, el enlace se crea sin `redirect_url`. No añadir estos valores a Production, al frontend ni a archivos de entorno locales. No se ha configurado ningún servicio.
+La allowlist admite una lista separada por comas de orígenes canónicos HTTPS, sin ruta, barra final, puerto, query ni fragmento. La URL debe usar uno de esos orígenes y la ruta `/checkout/return`; el backend agrega `order_id` tras validarla. No añadir estos valores al frontend ni a archivos `.env` versionados.
 
-El retorno es solo navegación: parámetros como `success`, `approved` o equivalentes no prueban un pago ni cambian su estado. El endpoint de webhook existente permanece separado y sin cambios.
+El retorno nunca decide el estado: el backend consulta el ID con `GET /transactions/{id}` y solo aplica una respuesta verificada. El webhook continúa siendo la fuente pasiva y verifica el checksum de Wompi independientemente del retorno.
 
-## Lectura de estado persistido (propuesta, no implementada)
+## Verificación del retorno y lectura del pedido (implementadas)
 
-El retorno genérico no incluye ni necesita un identificador de pedido. No debe leer parámetros de resultado del navegador ni confirmar un pago. La experiencia recomendada es mostrar el historial del usuario autenticado; al seleccionar un pedido, se puede consultar su estado persistido usando ese pedido como filtro, nunca como prueba de correlación con Wompi.
+Wompi redirige con el ID de transacción; el Payment Link usa una URL allowlisted con `order_id`. `POST /api/orders/:id/payment-status` acepta solo `transactionId`, consulta Wompi con la llave privada y correlaciona el `payment_link_id` oficial con el pedido antes de aplicar el resultado. No confía en `approved`, `success`, importe ni estado aportados por el navegador.
 
-El `GET /api/orders` actual ya consulta `orders` con un cliente Supabase de clave anon/publicable y el Bearer del usuario, por lo que esa lectura queda bajo RLS; sin embargo, serializa `paymentStatus: 'pending'` y no lee `payments`. No reutilizar `authenticateOrderRequest` en una nueva ruta de lectura: hoy valida usuario/perfil mediante el cliente privilegiado. La ruta nueva debe validar el token con un cliente anon/publicable y hacer todas las lecturas con el JWT del usuario, o leer directamente desde el cliente de sesión. `service_role` no debe participar en autenticación, consulta ni serialización de esta ruta.
+La ruta valida usuario y `profiles.is_active` con el cliente anon/publicable y Bearer del usuario. La lectura final de `orders.status`/`payment_status` usa ese mismo cliente y queda bajo RLS. `service_role` solo ejecuta la RPC de conciliación después de validar la transacción.
 
-La ruta `GET /api/orders/:id/payment-status` es una propuesta, no existe como ruta implementada. De llegar a aprobarse, devolvería solo `orders.status`, `payments.status` y el `status`/`session_state` del intento más reciente. El UUID recibido serviría únicamente para filtrar; la policy debería devolver cero filas si el pedido no pertenece a `auth.uid()`. No devolvería `reference`, `transaction_id`, `provider_session_id`, `checkout_url`, tokens de claim ni eventos/checksums. La consulta no escribiría estados.
+El retorno devuelve solo estado del pedido, estado de pago y resultado de conciliación. No devuelve IDs del proveedor, referencia, link, firma, token de claim ni payload del evento. El estado se actualiza únicamente por la RPC que aplica el evento/consulta oficial con transacción y deduplicación.
 
-En el esquema local de staging, `orders` ya tiene grant/policy de lectura propia. `payments` y `payment_attempts` tienen RLS habilitado, pero staging revoca `SELECT` a roles cliente y no define policies de lectura. Por tanto, hoy no se pueden leer esos estados directamente con RLS. Las consultas, grants y policies para leer `payments` y `payment_attempts` no están aprobados y no deben aplicarse todavía. El SQL siguiente es solo un borrador para revisión, no una opción autorizada ni una migración aprobada:
+Las propuestas de lectura directa y SQL que siguen son históricas, no aplicadas ni necesarias para esta ruta. No se añadieron grants, policies ni migraciones para exponer `payments` o `payment_attempts` al cliente.
 
 ### Auditoría de privilegios efectivos (propuesta, no ejecutada)
 
@@ -273,29 +283,29 @@ Supabase recomienda `SECURITY INVOKER` por defecto. `SECURITY DEFINER` no es un 
 
 Los tests SQL actuales del repo usan bloques `DO`; no se encontró un patrón pgTAP en los tests locales. Confirmar runner/extensión pgTAP y preparar fixtures aislados antes de escribir una prueba ejecutable. No se ha creado ni ejecutado una migración o prueba nueva.
 
-## Correlación y bloqueo de aprobación
+## Correlación y límite de E2E
 
 Los campos documentados no demuestran todavía una correlación completa en todos los casos:
 
 | Campo o respuesta | Hecho documentado disponible para esta revisión | Consecuencia |
 | --- | --- | --- |
-| `transaction.payment_link_id` en el ejemplo de webhook | El ejemplo señalado muestra `null`; además, no se debe asumir que el campo aparece en todas las transacciones. | No permite buscar una sesión en ese evento. El handler actual falla cerrado si falta y debe permanecer intacto. |
+| `transaction.payment_link_id` en el ejemplo de webhook | El ejemplo genérico muestra `null`; no se debe asumir que el campo aparece en todas las transacciones. | El handler falla cerrado si falta; no usa `reference` ni datos del navegador como fallback. |
 | `signature.properties` | La lista de propiedades firmadas puede variar por evento. El checksum solo autentica los valores enumerados en esa lista. | No asumir que `payment_link_id` está firmado en todos los eventos. Sin ese campo no hay correlación probada y no se procesa. |
-| ID devuelto al crear un payment link (`data.id`) | El código local persiste ese ID como `provider_session_id`. | Vincula el intento con el link, pero por sí solo no vincula una transacción recibida después. |
+| ID devuelto al crear un payment link (`data.id`) | El código local persiste ese ID como `provider_session_id`. | La conciliación posterior exige que la consulta oficial de la transacción devuelva ese Payment Link ID. |
 | `transaction.reference` | Puede aparecer en el evento, pero no prueba que el valor corresponda inequívocamente al intento interno. | No usarlo para marcar pagado ni como fallback de correlación. |
-| GET de transacción o de payment link | La guía disponible no garantiza que la respuesta recupere el vínculo link-transacción en todos los casos. | No implementar lookup alternativo ni asumir una relación no garantizada. |
+| GET de transacción o de payment link | Wompi documenta GET por ID de transacción; la respuesta se valida en runtime, pero la guía no garantiza `payment_link_id` para todos los flujos. | Sin `payment_link_id` coincidente, no se aplica el pago. No implementar un fallback no documentado. |
 
-Así, según el código actual, el RPC de procesamiento solo se invoca para eventos donde el `payment_link_id` no nulo está incluido en `signature.properties`, la firma cubre ese valor, coincide con una sesión persistida única y pasan las comprobaciones transaccionales existentes. La verificación general del checksum no crea por sí misma esa relación. Ese comportamiento condicionado del código no demuestra una integración E2E con Wompi. Cuando el campo sea `null`, esté ausente de las propiedades firmadas, no haya coincidencia o un GET no demuestre el vínculo inequívoco, se detiene y no se marca pagado. El retorno, un ID enviado por el navegador, `sku` y `transaction.reference` no son fallbacks. Esta comparación parte de los campos indicados para esta revisión; no se consultó documentación externa ni se probó contra Wompi. El handler y la lógica de pago no se modifican.
+El webhook procesa solo cuando el checksum firmado es válido y el Payment Link ID oficial encuentra un intento único; la RPC compara el importe/moneda y usa un fingerprint idempotente. El endpoint de retorno realiza GET oficial y llama a la misma reconciliación por Payment Link ID. La documentación oficial consultada confirma GET de transacción por ID y entornos/llaves separados, pero no garantiza el campo `payment_link_id` en cada respuesta de Payment Link. Por ello, sigue pendiente verificar el vínculo con un evento/consulta Sandbox real aprobado. Si el campo falta o no coincide, se falla cerrado y no se marca pagado.
 
-Bloqueo para avanzar: demostrar, con contrato documentado y posteriormente una prueba Sandbox aprobada, una relación autenticada, única e inmutable `transacción -> payment_link_id -> intento -> payment/order`. Si `payment_link_id` puede ser nulo o las propiedades de firma no lo incluyen, demostrar además una respuesta GET garantizada que parta de `transaction.id` autenticado y recupere el vínculo sin ambigüedad. No basta con observar un caso exitoso aislado ni con que `transaction.reference` coincida casualmente. Sin esa evidencia, no hay alternativa autorizada ni aprobación automática.
+Bloqueo para la E2E: demostrar en Sandbox aprobado que Wompi devuelve `payment_link_id` al consultar la transacción del Payment Link; si no está presente, la integración no concilia y no hay fallback autorizado. No basta con una coincidencia de `transaction.reference`.
 
-Las pruebas locales siguen aislando Wompi y Supabase con mocks. Mantener casos para URL permitida/no permitida, retorno sin efecto sobre el estado, `payment_link_id` nulo/ausente/no firmado, lookup sin coincidencia/error, `transaction.reference` y SKU señuelo, ID de navegador no confiable, checksum inválido, repetición, evento atrasado e importes/moneda que no coinciden. Un webhook de ejemplo con `payment_link_id: null` debe permanecer rechazado sin llamadas de procesamiento.
+Las pruebas locales aíslan Wompi y Supabase con mocks. Cubren URL, retorno verificado, prefijos, checksum, estados, `payment_link_id` nulo/ausente/no firmado, lookup sin coincidencia/error, ID de navegador no confiable, repetición, timestamps e importes/moneda que no coinciden. No sustituyen la E2E Sandbox.
 
 ### Evento con firma válida y sin correlación
 
 Si el checksum es válido pero `payment_link_id` es nulo, no está incluido en las propiedades firmadas o el lookup no puede demostrar una relación única con la sesión/intento/pedido, el evento no se procesa y no se marca pagado. Registrar el motivo como una categoría operativa acotada (por ejemplo, “correlación ausente/no verificable”), sin guardar el cuerpo del webhook, checksum, secretos, datos personales ni valores de referencia del proveedor en logs ordinarios.
 
-La respuesta HTTP es una decisión operativa pendiente de aprobación. La referencia de Wompi indicada para esta integración dice que puede reintentar hasta tres veces cuando no recibe `200`; el handler actual responde `503` ante una correlación no resuelta. Un no-200 puede provocar nuevas entregas, pero no hay evidencia de que el reintento resuelva una correlación permanentemente ausente o no firmada. Un `200` detendría los reintentos del proveedor, por lo que requeriría decidir previamente cómo queda registrado y revisable el evento no correlacionado. No se elige aquí entre responder 200 o no-200: aprobar antes criterios para distinguir fallos transitorios/permanentes, registro seguro, reintentos, revisión manual e idempotencia. Mantener bloqueado el procesamiento hasta esa decisión y hasta demostrar la correlación; no cambiar ahora el handler ni su respuesta.
+Ante falta de correlación, el webhook responde error y no procesa el pago; Wompi reintenta eventos no confirmados según su documentación. Los reintentos no convierten una correlación ausente en válida. El registro queda limitado a categorías operativas, sin payloads, checksum ni secretos.
 
 ## Plan E2E Sandbox/staging (no ejecutado)
 

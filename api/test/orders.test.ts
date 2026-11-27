@@ -64,6 +64,7 @@ function orderRow(overrides: Record<string, unknown> = {}) {
     customer_name: 'Ana Gómez',
     phone: address.phone,
     status: 'pending_payment',
+    payment_status: 'pending',
     expires_at: '2026-10-11T12:00:00.000Z',
     currency: 'COP',
     subtotal: '120000',
@@ -113,7 +114,7 @@ describe('secure orders endpoints', () => {
       from: vi.fn(() => ordersQuery),
     });
     (supabaseAdmin as any).rpc = vi.fn().mockResolvedValue({
-      data: { order: { id: orderId, status: 'pending_payment', shippingQuoteId, items: [] } },
+      data: { order: { id: orderId, status: 'pending_payment', paymentStatus: 'pending', shippingQuoteId, items: [] } },
       error: null,
     });
     (supabaseAdmin!.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -198,6 +199,7 @@ describe('secure orders endpoints', () => {
       p_request: req.body,
     });
     expect(JSON.parse(res.body).data.order.status).toBe('pending_payment');
+    expect(JSON.parse(res.body).data.order.paymentStatus).toBe('pending');
     expect(JSON.parse(res.body).data.order.shippingQuoteId).toBe(shippingQuoteId);
   });
 
@@ -233,46 +235,55 @@ describe('secure orders endpoints', () => {
     expect(res.statusCode).toBe(409);
   });
 
-  it('lists only the authenticated user’s persisted orders', async () => {
-    ordersQuery = createQuery({ data: [orderRow()], error: null });
-    (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles' ? profileQuery : ordersQuery);
-    const res = makeResponse();
+  it.each(['pending', 'paid', 'failed', 'cancelled', 'refunded'] as const)(
+    'lists only the authenticated user’s orders with persisted payment status %s',
+    async (paymentStatus) => {
+      ordersQuery = createQuery({ data: [orderRow({ payment_status: paymentStatus })], error: null });
+      (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles' ? profileQuery : ordersQuery);
+      const res = makeResponse();
 
-    await handler({ method: 'GET', headers: { authorization: 'Bearer test-access-token' } }, res);
+      await handler({ method: 'GET', headers: { authorization: 'Bearer test-access-token' } }, res);
 
-    expect(scopedClientMocks.createClient).toHaveBeenCalledWith(
-      'https://example.supabase.co',
-      'anon-key',
-      expect.objectContaining({
-        global: { headers: { Authorization: 'Bearer test-access-token' } },
-      }),
-    );
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body).data.orders[0]).toMatchObject({
-      id: orderId,
-      status: 'pending_payment',
-      paymentStatus: 'pending',
-      paymentProvider: 'local',
-      expiresAt: '2026-10-11T12:00:00.000Z',
-    });
-    expect(JSON.parse(res.body).data.orders[0]).not.toHaveProperty('reservationExpiresAt');
-    expect(JSON.parse(res.body).data.orders[0]).not.toHaveProperty('request_hash');
-  });
+      expect(scopedClientMocks.createClient).toHaveBeenCalledWith(
+        'https://example.supabase.co',
+        'anon-key',
+        expect.objectContaining({
+          global: { headers: { Authorization: 'Bearer test-access-token' } },
+        }),
+      );
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body).data.orders[0]).toMatchObject({
+        id: orderId,
+        status: 'pending_payment',
+        paymentStatus,
+        paymentProvider: 'local',
+        expiresAt: '2026-10-11T12:00:00.000Z',
+      });
+      expect(ordersQuery.select).toHaveBeenCalledWith(expect.stringContaining('payment_status'));
+      expect(JSON.parse(res.body).data.orders[0]).not.toHaveProperty('reservationExpiresAt');
+      expect(JSON.parse(res.body).data.orders[0]).not.toHaveProperty('request_hash');
+    },
+  );
 
-  it('returns an order detail only when it belongs to the authenticated user', async () => {
-    ordersQuery = createQuery({ data: orderRow(), error: null });
-    (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles' ? profileQuery : ordersQuery);
-    const res = makeResponse();
+  it.each(['pending', 'paid', 'failed', 'cancelled', 'refunded'] as const)(
+    'returns own order detail with persisted payment status %s',
+    async (paymentStatus) => {
+      ordersQuery = createQuery({ data: orderRow({ payment_status: paymentStatus }), error: null });
+      (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles' ? profileQuery : ordersQuery);
+      const res = makeResponse();
 
-    await detailHandler({
-      method: 'GET',
-      headers: { authorization: 'Bearer test-access-token' },
-      query: { id: orderId },
-    }, res);
+      await detailHandler({
+        method: 'GET',
+        headers: { authorization: 'Bearer test-access-token' },
+        query: { id: orderId },
+      }, res);
 
-    expect(ordersQuery.eq).toHaveBeenCalledWith('id', orderId);
-    expect(JSON.parse(res.body).data.order.items[0].productId).toBe(productId);
-  });
+      expect(ordersQuery.eq).toHaveBeenCalledWith('id', orderId);
+      expect(JSON.parse(res.body).data.order.items[0].productId).toBe(productId);
+      expect(JSON.parse(res.body).data.order.paymentStatus).toBe(paymentStatus);
+      expect(ordersQuery.select).toHaveBeenCalledWith(expect.stringContaining('payment_status'));
+    },
+  );
 
   it('does not reveal missing or another user’s order', async () => {
     ordersQuery = createQuery({ data: null, error: null });

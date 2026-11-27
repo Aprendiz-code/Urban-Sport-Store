@@ -57,10 +57,28 @@ function futureDate(minutes: number) {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
+function wompiLinkData(
+  expiresAt: string,
+  amount: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id: 'link-test-1',
+    url: 'https://checkout.wompi.co/l/link-test-1',
+    expires_at: expiresAt,
+    amount_in_cents: Math.round(Number(amount) * 100),
+    currency: 'COP',
+    single_use: true,
+    merchant_public_key: 'pub_test_unit_test',
+    ...overrides,
+  };
+}
+
 function orderRow(overrides: Record<string, unknown> = {}) {
   return {
     id: orderId,
     user_id: userId,
+    email: 'customer@example.test',
     order_number: 'ORD-TEST-123',
     status: 'pending_payment',
     total: '120000',
@@ -131,6 +149,8 @@ describe('POST /api/orders/:id/payment-session', () => {
     vi.stubEnv('WOMPI_API_BASE_URL', 'https://sandbox.wompi.co/v1');
     vi.stubEnv('WOMPI_PUBLIC_KEY', 'pub_test_unit_test');
     vi.stubEnv('WOMPI_PRIVATE_KEY', 'prv_test_unit_test');
+    vi.stubEnv('WOMPI_SANDBOX_EVENTS_SECRET', 'test_events_session-unit-test');
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ENABLED', 'true');
     vi.stubEnv('WOMPI_SANDBOX_RETURN_URL', '');
     vi.stubEnv('WOMPI_SANDBOX_RETURN_ORIGINS', '');
     linkExpiresAt = futureDate(10);
@@ -169,11 +189,7 @@ describe('POST /api/orders/:id/payment-session', () => {
       ok: true,
       status: 201,
       json: vi.fn().mockResolvedValue({
-        data: {
-          id: 'link-test-1',
-          url: 'https://checkout.wompi.co/l/link-test-1',
-          expires_at: linkExpiresAt,
-        },
+        data: wompiLinkData(linkExpiresAt, claimedAmount),
       }),
     });
     vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) => {
@@ -188,6 +204,26 @@ describe('POST /api/orders/:id/payment-session', () => {
       }
       return providerFetch(input, init);
     });
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['disabled', 'false'],
+    ['invalid', 'yes'],
+  ])('blocks %s payment-session configuration before auth, claims, or provider calls', async (_caseName, switchValue) => {
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ENABLED', switchValue);
+    const res = makeResponse();
+
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-access-token' },
+      query: { id: orderId, action: 'payment-session' },
+    }, res);
+
+    expect(res.statusCode).toBe(503);
+    expect(supabaseAdmin!.auth.getUser).not.toHaveBeenCalled();
+    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('creates a sandbox link for the authenticated owner and returns only checkout details', async () => {
@@ -220,10 +256,10 @@ describe('POST /api/orders/:id/payment-session', () => {
     expect(providerRequest).toMatchObject({
       amount_in_cents: 12_000_000,
       currency: 'COP',
-      reference: 'sess_00000000000000000000000000000000',
       single_use: true,
       collect_shipping: false,
     });
+    expect(providerRequest).not.toHaveProperty('reference');
     expect(providerRequest).not.toHaveProperty('sku');
     expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
       2,
@@ -253,7 +289,7 @@ describe('POST /api/orders/:id/payment-session', () => {
       ok: true,
       status: 201,
       json: vi.fn().mockResolvedValue({
-        data: { id: 'link-test-1', expires_at: linkExpiresAt },
+        data: wompiLinkData(linkExpiresAt, claimedAmount, { url: undefined }),
       }),
     });
     const res = makeResponse();
@@ -279,7 +315,7 @@ describe('POST /api/orders/:id/payment-session', () => {
       ok: true,
       status: 201,
       json: vi.fn().mockResolvedValue({
-        data: { id, expires_at: futureDate(expiryMinutes) },
+        data: wompiLinkData(linkExpiresAt, claimedAmount, { id, expires_at: futureDate(expiryMinutes) }),
       }),
     });
     const res = makeResponse();
@@ -296,6 +332,11 @@ describe('POST /api/orders/:id/payment-session', () => {
 
   it('sends the persisted final total including Coordinadora shipping to the provider', async () => {
     claimedAmount = '10010';
+    providerFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: vi.fn().mockResolvedValue({ data: wompiLinkData(linkExpiresAt, claimedAmount) }),
+    });
     serviceOrderQuery = createQuery({
       data: orderRow({ subtotal: '1000', shipping_amount: '9010', total: '10010' }),
       error: null,
@@ -327,7 +368,91 @@ describe('POST /api/orders/:id/payment-session', () => {
 
     const providerRequest = JSON.parse(providerFetch.mock.calls[0][1].body);
     expect(res.statusCode).toBe(200);
-    expect(providerRequest.redirect_url).toBe('https://store.example/checkout/return');
+    expect(providerRequest.redirect_url).toBe(
+      'https://store.example/checkout/return?order_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    );
+  });
+
+  it('creates a Production Payment Link only with the official host and verified return', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL_PRODUCTION', 'https://production-project.supabase.co');
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID', userId);
+    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
+    vi.stubEnv('WOMPI_API_BASE_URL_PRODUCTION', 'https://production.wompi.co/v1');
+    vi.stubEnv('WOMPI_PUBLIC_KEY_PRODUCTION', 'pub_prod_production-unit-test');
+    vi.stubEnv('WOMPI_PRIVATE_KEY_PRODUCTION', 'prv_prod_production-unit-test');
+    vi.stubEnv('WOMPI_EVENTS_KEY_PRODUCTION', 'prod_events_production-unit-test');
+    vi.stubEnv('WOMPI_RETURN_URL_PRODUCTION', 'https://store.example/checkout/return');
+    vi.stubEnv('WOMPI_RETURN_ORIGINS_PRODUCTION', 'https://store.example');
+    providerFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: vi.fn().mockResolvedValue({
+        data: wompiLinkData(linkExpiresAt, claimedAmount, {
+          merchant_public_key: 'pub_prod_production-unit-test',
+        }),
+      }),
+    });
+    const res = makeResponse();
+
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-access-token' },
+      query: { id: orderId, action: 'payment-session' },
+    }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(providerFetch.mock.calls[0][0]).toBe('https://production.wompi.co/v1/payment_links');
+    expect(providerFetch.mock.calls[0][1].headers.Authorization)
+      .toBe('Bearer prv_prod_production-unit-test');
+    expect(JSON.parse(providerFetch.mock.calls[0][1].body).redirect_url).toBe(
+      'https://store.example/checkout/return?order_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    );
+  });
+
+  it('does not call Wompi in Production without an allowlisted return URL', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL_PRODUCTION', 'https://production-project.supabase.co');
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID', userId);
+    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
+    vi.stubEnv('WOMPI_API_BASE_URL_PRODUCTION', 'https://production.wompi.co/v1');
+    vi.stubEnv('WOMPI_PUBLIC_KEY_PRODUCTION', 'pub_prod_production-unit-test');
+    vi.stubEnv('WOMPI_PRIVATE_KEY_PRODUCTION', 'prv_prod_production-unit-test');
+    vi.stubEnv('WOMPI_EVENTS_KEY_PRODUCTION', 'prod_events_production-unit-test');
+    const res = makeResponse();
+
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-access-token' },
+      query: { id: orderId, action: 'payment-session' },
+    }, res);
+
+    expect(res.statusCode).toBe(503);
+    expect(providerFetch).not.toHaveBeenCalled();
+  });
+
+  it('blocks a different user before creating a Production Payment Link', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('SUPABASE_URL_PRODUCTION', 'https://production-project.supabase.co');
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
+    vi.stubEnv('WOMPI_API_BASE_URL_PRODUCTION', 'https://production.wompi.co/v1');
+    vi.stubEnv('WOMPI_PUBLIC_KEY_PRODUCTION', 'pub_prod_production-unit-test');
+    vi.stubEnv('WOMPI_PRIVATE_KEY_PRODUCTION', 'prv_prod_production-unit-test');
+    vi.stubEnv('WOMPI_EVENTS_KEY_PRODUCTION', 'prod_events_production-unit-test');
+    vi.stubEnv('WOMPI_RETURN_URL_PRODUCTION', 'https://store.example/checkout/return');
+    vi.stubEnv('WOMPI_RETURN_ORIGINS_PRODUCTION', 'https://store.example');
+    const res = makeResponse();
+
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-access-token' },
+      query: { id: orderId, action: 'payment-session' },
+    }, res);
+
+    expect(res.statusCode).toBe(403);
+    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -570,7 +695,9 @@ describe('POST /api/orders/:id/payment-session', () => {
     providerFetch.mockResolvedValueOnce({
       ok: true,
       status: 201,
-      json: vi.fn().mockResolvedValue({ data: { id: null, url: null } }),
+      json: vi.fn().mockResolvedValue({
+        data: wompiLinkData(linkExpiresAt, claimedAmount, { id: null, url: null }),
+      }),
     });
     const res = makeResponse();
 
@@ -593,16 +720,43 @@ describe('POST /api/orders/:id/payment-session', () => {
     expect(JSON.parse(res.body).data).toBeUndefined();
   });
 
+  it.each([
+    ['a different merchant', { merchant_public_key: 'pub_test_other-merchant' }],
+    ['a different amount', { amount_in_cents: 1 }],
+    ['a different currency', { currency: 'USD' }],
+    ['a reusable payment link', { single_use: false }],
+  ])('does not persist a provider response for %s', async (_caseName, overrides) => {
+    providerFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: vi.fn().mockResolvedValue({
+        data: wompiLinkData(linkExpiresAt, claimedAmount, overrides),
+      }),
+    });
+    const res = makeResponse();
+
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-access-token' },
+      query: { id: orderId, action: 'payment-session' },
+    }, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
+      2,
+      'complete_payment_session_with_provider_session',
+      expect.objectContaining({ p_outcome: 'outcome_unknown' }),
+    );
+  });
+
   it('uses the canonical URL when Wompi returns a URL outside its checkout domain', async () => {
     providerFetch.mockResolvedValueOnce({
       ok: true,
       status: 201,
       json: vi.fn().mockResolvedValue({
-        data: {
-          id: 'link-test-1',
+        data: wompiLinkData(linkExpiresAt, claimedAmount, {
           url: 'https://checkout.attacker.example/l/link-test-1',
-          expires_at: linkExpiresAt,
-        },
+        }),
       }),
     });
     const res = makeResponse();

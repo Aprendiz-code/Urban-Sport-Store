@@ -17,7 +17,7 @@ const hasOrderRuntimeConfig = () => {
 };
 
 const ORDER_SELECT = [
-  'id', 'order_number', 'user_id', 'email', 'customer_name', 'phone', 'status',
+  'id', 'order_number', 'user_id', 'email', 'customer_name', 'phone', 'status', 'payment_status',
   'expires_at',
   'currency', 'subtotal', 'discount_amount', 'shipping_amount', 'total',
   'payment_provider', 'shipping_provider', 'shipping_quote_id', 'shipping_quote_snapshot',
@@ -39,7 +39,7 @@ export function serializeOrder(row: any) {
     customerName: row.customer_name,
     phone: row.phone,
     status: row.status,
-    paymentStatus: 'pending',
+    paymentStatus: row.payment_status,
     shipmentStatus: 'pending',
     currency: row.currency,
     subtotal: Number(row.subtotal),

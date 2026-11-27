@@ -1,10 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { jsonError, jsonResponse } from './response.ts';
 import { supabaseAdmin } from './supabase.ts';
 import {
   getSupabaseRuntimeConfig,
+  getWompiPaymentSessionsEnabled,
+  getWompiPaymentSessionsAllowedUserId,
+  getWompiEventsSecret,
   getWompiReturnUrl,
   getWompiRuntimeConfig,
 } from './runtime-config.ts';
@@ -12,6 +15,8 @@ import {
   authenticateOrderRequest,
   respondWithOrderError,
 } from '../../api/orders.ts';
+import { getBearerToken } from './auth.ts';
+import { fetchWompiReadWithRetry, retryIdempotentRpc } from './wompi-retries.ts';
 import {
   createUserOrderClient,
 } from '../../api/orders.ts';
@@ -197,9 +202,28 @@ export async function handlePaymentSession(req: any, res: any) {
   if (req.method !== 'POST') {
     return jsonError(res, 405, 'Método no permitido.');
   }
+  if (!getWompiPaymentSessionsEnabled()) {
+    return jsonError(res, 503, 'La creación de sesiones de pago está deshabilitada temporalmente.');
+  }
+
+  let wompiConfig;
+  try {
+    wompiConfig = getWompiRuntimeConfig();
+    getWompiEventsSecret(wompiConfig.mode);
+  } catch {
+    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+  }
 
   const user = await authenticateOrderRequest(req, res);
   if (!user) return;
+  try {
+    const allowedUserId = getWompiPaymentSessionsAllowedUserId(wompiConfig.mode);
+    if (allowedUserId && allowedUserId !== user.id) {
+      return jsonError(res, 403, 'La creación de pagos no está habilitada para esta cuenta.');
+    }
+  } catch {
+    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+  }
 
   const orderId = req.query?.id;
   if (typeof orderId !== 'string' || !orderUuidPattern.test(orderId)) {
@@ -232,7 +256,7 @@ export async function handlePaymentSession(req: any, res: any) {
 
   const { data: order, error: orderError } = await supabaseAdmin
     .from('orders')
-    .select('id,user_id,status,total,currency,expires_at,inventory_reservations(status,expires_at)')
+    .select('id,user_id,email,status,total,currency,expires_at,inventory_reservations(status,expires_at)')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -244,6 +268,9 @@ export async function handlePaymentSession(req: any, res: any) {
   }
   if (order.status !== 'pending_payment') {
     return jsonError(res, 409, 'El pedido ya no está pendiente de pago.');
+  }
+  if (!z.string().trim().email().safeParse(order.email).success) {
+    return jsonError(res, 422, 'El correo del pedido no es válido para continuar con el pago.');
   }
 
   const claimToken = randomUUID();
@@ -368,19 +395,16 @@ export async function handlePaymentSession(req: any, res: any) {
     Number.POSITIVE_INFINITY,
   );
   const providerExpiresAt = new Date(Math.min(orderExpiry.milliseconds, earliestReservationExpiry)).toISOString();
-  let wompiConfig;
-  try {
-    wompiConfig = getWompiRuntimeConfig();
-  } catch {
+  const redirectUrl = getWompiReturnUrl(wompiConfig, process.env, orderId);
+  if (wompiConfig.mode === 'production' && !redirectUrl) {
     const { error } = await completeClaim(attemptId, rpcClaimToken, 'retryable');
     if (error) {
-      console.error('Release payment-session claim without Wompi config failed', {
+      console.error('Release payment-session claim without a Production return URL failed', {
         code: getSafeProviderErrorCode(error),
       });
     }
-    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+    return jsonError(res, 503, 'El retorno seguro de pago no está configurado.');
   }
-  const redirectUrl = getWompiReturnUrl(wompiConfig);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), MAX_PROVIDER_WAIT_MS);
@@ -395,7 +419,6 @@ export async function handlePaymentSession(req: any, res: any) {
       body: JSON.stringify({
         name: 'Pago de pedido',
         description: 'Pago de pedido Urban Sport Store',
-        reference: attemptReference,
         single_use: true,
         collect_shipping: false,
         amount_in_cents: Math.round(amount * 100),
@@ -464,6 +487,10 @@ export async function handlePaymentSession(req: any, res: any) {
 
   const providerSessionId = providerPayload?.data?.id;
   const providerUrl = providerPayload?.data?.url;
+  const providerAmount = providerPayload?.data?.amount_in_cents;
+  const providerCurrency = providerPayload?.data?.currency;
+  const providerMerchantPublicKey = providerPayload?.data?.merchant_public_key;
+  const providerSingleUse = providerPayload?.data?.single_use;
   const providerExpiry = parseFutureExpiry(providerPayload?.data?.expires_at);
   const validProviderSessionId = typeof providerSessionId === 'string' && providerSessionIdPattern.test(providerSessionId)
     ? providerSessionId
@@ -477,7 +504,13 @@ export async function handlePaymentSession(req: any, res: any) {
       : `https://checkout.wompi.co/l/${validProviderSessionId}`
     : null;
 
-  if (!validProviderSessionId || !checkoutUrlIsAllowed(checkoutUrl, validProviderSessionId) || !safeProviderExpiry) {
+  if (!validProviderSessionId
+    || !checkoutUrlIsAllowed(checkoutUrl, validProviderSessionId)
+    || !safeProviderExpiry
+    || providerAmount !== Math.round(amount * 100)
+    || providerCurrency !== currency
+    || providerMerchantPublicKey !== wompiConfig.publicKey
+    || providerSingleUse !== true) {
     const { error } = await completeClaim(attemptId, rpcClaimToken, 'outcome_unknown', null, null, validProviderSessionId, providerExpiry?.iso ?? null);
     if (error) {
       console.error('Persist invalid payment-link metadata failed', {
@@ -536,6 +569,216 @@ export async function handlePaymentSession(req: any, res: any) {
     data: {
       checkoutUrl: completion.checkout_url,
       expiresAt: persistedExpiry.iso,
+    },
+  });
+}
+
+const wompiTransactionStatuses: Record<string, string> = {
+  APPROVED: 'approved',
+  DECLINED: 'rejected',
+  VOIDED: 'voided',
+  ERROR: 'error',
+  PENDING: 'pending',
+};
+const MAX_RETURN_BODY_BYTES = 4096;
+const MAX_RETURN_TRANSACTION_BYTES = 65_536;
+const RETURN_TRANSACTION_TIMEOUT_MS = 5000;
+
+export async function handleWompiPaymentReturn(req: any, res: any) {
+  if (req.method !== 'POST') return jsonError(res, 405, 'Método no permitido.');
+  if (!getWompiPaymentSessionsEnabled()) {
+    return jsonError(res, 503, 'La verificación de pagos está deshabilitada temporalmente.');
+  }
+  if (!supabaseAdmin) return jsonError(res, 503, 'El servicio de pagos no está disponible.');
+
+  const orderId = req.query?.id;
+  if (typeof orderId !== 'string' || !orderUuidPattern.test(orderId)) {
+    return jsonError(res, 400, 'El identificador del pedido no es válido.');
+  }
+
+  let token: string;
+  let userClient: ReturnType<typeof createPaymentUserOrderClient>;
+  try {
+    token = await getBearerToken(req);
+    userClient = createPaymentUserOrderClient(token);
+  } catch {
+    return jsonError(res, 401, 'No autenticado.');
+  }
+  const { data: authData, error: authError } = await userClient.auth.getUser(token);
+  if (authError || !authData?.user) return jsonError(res, 401, 'No autenticado.');
+  const user = { id: authData.user.id };
+  const { data: profile, error: profileError } = await userClient
+    .from('profiles')
+    .select('id,is_active')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.warn('wompi_payment_return', { category: 'profile_read_failed' });
+    return jsonError(res, 503, 'No fue posible verificar la cuenta.');
+  }
+  if (!profile || profile.id !== user.id || profile.is_active !== true) {
+    return jsonError(res, 403, 'La cuenta no está autorizada para consultar este pago.');
+  }
+
+  let body: unknown = req.body;
+  if (typeof body === 'string') {
+    if (Buffer.byteLength(body, 'utf8') > MAX_RETURN_BODY_BYTES) {
+      return jsonError(res, 413, 'La solicitud no es válida.');
+    }
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = null;
+    }
+  }
+  const request = z.object({
+    transactionId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  }).strict().safeParse(body);
+  if (!request.success) return jsonError(res, 400, 'El identificador de transacción no es válido.');
+
+  let wompiConfig;
+  try {
+    wompiConfig = getWompiRuntimeConfig();
+  } catch {
+    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+  }
+  try {
+    const allowedUserId = getWompiPaymentSessionsAllowedUserId(wompiConfig.mode);
+    if (allowedUserId && allowedUserId !== user.id) {
+      return jsonError(res, 403, 'La verificación de pagos no está habilitada para esta cuenta.');
+    }
+  } catch {
+    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+  }
+
+  let providerResponse: Response;
+  let providerBody: string;
+  try {
+    providerResponse = await fetchWompiReadWithRetry(
+      `${wompiConfig.apiBaseUrl}/transactions/${encodeURIComponent(request.data.transactionId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${wompiConfig.privateKey}`,
+          Accept: 'application/json',
+        },
+        redirect: 'error',
+      },
+      RETURN_TRANSACTION_TIMEOUT_MS,
+    );
+    providerBody = await providerResponse.text();
+  } catch {
+    console.warn('wompi_payment_return', { category: 'provider_unavailable', retryable: true });
+    return jsonError(res, 503, 'No fue posible verificar el pago. Intenta nuevamente.');
+  }
+
+  if (!providerResponse.ok) {
+    console.warn('wompi_payment_return', {
+      category: providerResponse.status === 401 || providerResponse.status === 403
+        ? 'provider_credentials_rejected'
+        : 'provider_transaction_unavailable',
+      provider_http_status: providerResponse.status,
+    });
+    return jsonError(res, 503, 'No fue posible verificar el pago. Intenta nuevamente.');
+  }
+  if (Buffer.byteLength(providerBody, 'utf8') > MAX_RETURN_TRANSACTION_BYTES) {
+    return jsonError(res, 502, 'Wompi devolvió una respuesta inválida.');
+  }
+
+  let providerPayload: unknown;
+  try {
+    providerPayload = JSON.parse(providerBody);
+  } catch {
+    return jsonError(res, 502, 'Wompi devolvió una respuesta inválida.');
+  }
+  const transaction = providerPayload && typeof providerPayload === 'object'
+    && 'data' in providerPayload
+    && (providerPayload as { data?: unknown }).data
+    && typeof (providerPayload as { data: unknown }).data === 'object'
+    ? (providerPayload as { data: Record<string, unknown> }).data
+    : null;
+  const transactionId = request.data.transactionId;
+  const paymentLinkId = transaction?.payment_link_id;
+  const amountInCents = transaction?.amount_in_cents;
+  const currency = transaction?.currency;
+  const providerStatus = transaction?.status;
+  if (transaction?.id !== transactionId
+    || typeof paymentLinkId !== 'string'
+    || !providerSessionIdPattern.test(paymentLinkId)
+    || !Number.isSafeInteger(amountInCents)
+    || Number(amountInCents) <= 0
+    || currency !== 'COP'
+    || typeof providerStatus !== 'string'
+    || !Object.hasOwn(wompiTransactionStatuses, providerStatus)) {
+    console.warn('wompi_payment_return', { category: 'provider_response_invalid', retryable: false });
+    return jsonError(res, 502, 'Wompi devolvió una respuesta inválida.');
+  }
+
+  const fingerprint = createHash('sha256')
+    .update(`transaction-return:${transactionId}:${providerStatus}:${amountInCents}:${currency}`)
+    .digest('hex');
+  const providerReference = typeof transaction.reference === 'string'
+    && /^[A-Za-z0-9_-]{1,120}$/.test(transaction.reference)
+    ? transaction.reference
+    : null;
+  let reconciliationCall;
+  try {
+    reconciliationCall = await retryIdempotentRpc(() => supabaseAdmin.rpc(
+      'process_verified_wompi_event_by_provider_session',
+      {
+      p_event_fingerprint: fingerprint,
+      p_provider_event_id: null,
+      p_provider_session_id: paymentLinkId,
+      p_transaction_id: transactionId,
+      p_event_type: 'transaction.updated',
+      p_provider_status: wompiTransactionStatuses[providerStatus],
+      p_amount: Number(amountInCents) / 100,
+      p_currency: currency,
+      p_received_at: new Date().toISOString(),
+      p_provider_transaction_reference: providerReference,
+      p_expected_user_id: user.id,
+      p_expected_order_id: orderId,
+      },
+    ));
+  } catch {
+    console.error('wompi_payment_return', { category: 'reconciliation_failed' });
+    return jsonError(res, 503, 'No fue posible actualizar el estado del pago. Intenta nuevamente.');
+  }
+  const { data: reconciliation, error: reconciliationError } = reconciliationCall;
+  if (reconciliationError) {
+    console.error('wompi_payment_return', {
+      category: 'reconciliation_failed',
+      code: getSafeProviderErrorCode(reconciliationError),
+    });
+    return jsonError(res, 503, 'No fue posible actualizar el estado del pago. Intenta nuevamente.');
+  }
+  const reconciliationStatus = reconciliation && typeof reconciliation === 'object'
+    ? (reconciliation as { status?: unknown }).status
+    : null;
+  if (!['applied', 'duplicate', 'stale', 'review_required'].includes(String(reconciliationStatus))) {
+    console.warn('wompi_payment_return', { category: 'reconciliation_unmatched', retryable: false });
+    return jsonError(res, 409, 'El pago no pudo conciliarse con el pedido.');
+  }
+
+  const { data: order, error: orderError } = await userClient
+    .from('orders')
+    .select('id,status,payment_status')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (orderError || !order) {
+    console.error('wompi_payment_return', {
+      category: 'reconciled_order_read_failed',
+      code: getSafeProviderErrorCode(orderError),
+    });
+    return jsonError(res, 503, 'No fue posible consultar el estado actualizado del pago.');
+  }
+
+  return jsonResponse(res, {
+    ok: true,
+    data: {
+      status: order.payment_status,
+      orderStatus: order.status,
+      reconciliation: reconciliationStatus,
     },
   });
 }

@@ -9,7 +9,8 @@ vi.mock('../../lib/api-helpers/supabase.js', () => ({
 import { supabaseAdmin } from '../../lib/api-helpers/supabase.js';
 import handler from '../webhooks/wompi.js';
 
-const eventsSecret = 'test-events-secret-only-for-unit-tests';
+const eventsSecret = 'test_events_secret-only-for-unit-tests';
+const productionEventsSecret = 'prod_events_secret-only-for-unit-tests';
 const orderReference = 'sess_test_reference';
 const paymentLinkId = 'link_test_id';
 const fetchMock = vi.fn();
@@ -31,20 +32,20 @@ function makeResponse() {
   };
 }
 
-function signEvent(event: any) {
+function signEvent(event: any, secret = eventsSecret) {
   const signedValues = event.signature.properties.map((path: string) =>
     path.split('.').reduce((value: any, part: string) => value[part], event.data));
   event.signature.checksum = createHash('sha256')
-    .update(`${signedValues.join('')}${event.timestamp}${eventsSecret}`)
+    .update(`${signedValues.join('')}${event.timestamp}${secret}`)
     .digest('hex');
   officialTransaction = structuredClone(event.data.transaction);
   return event;
 }
 
-function signedEvent(status: string) {
+function signedEvent(status: string, environment = 'test', secret = eventsSecret) {
   return signEvent({
     event: 'transaction.updated',
-    environment: 'test',
+    environment,
     data: {
       transaction: {
         id: 'sandbox-transaction-1',
@@ -66,7 +67,7 @@ function signedEvent(status: string) {
       checksum: '',
     },
     timestamp: Math.floor(Date.now() / 1000),
-  });
+  }, secret);
 }
 
 function queueOfficialTransaction(
@@ -99,6 +100,7 @@ describe('Wompi transaction webhook', () => {
     vi.stubEnv('WOMPI_API_BASE_URL', 'https://sandbox.wompi.co/v1');
     vi.stubEnv('WOMPI_PUBLIC_KEY', 'pub_test_unit_test');
     vi.stubEnv('WOMPI_PRIVATE_KEY', 'prv_test_unit_test');
+    vi.stubEnv('WOMPI_PAYMENT_SESSIONS_ENABLED', 'false');
     officialTransaction = null;
     fetchMock.mockReset();
     fetchMock.mockImplementation(async () => new Response(
@@ -335,6 +337,31 @@ describe('Wompi transaction webhook', () => {
     expect(options.body).toBeUndefined();
   });
 
+  it('uses Production URL, key, and event secret only in a Production deployment', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
+    vi.stubEnv('WOMPI_API_BASE_URL_PRODUCTION', 'https://production.wompi.co/v1');
+    vi.stubEnv('WOMPI_PUBLIC_KEY_PRODUCTION', 'pub_prod_production-unit-test');
+    vi.stubEnv('WOMPI_PRIVATE_KEY_PRODUCTION', 'prv_prod_production-unit-test');
+    vi.stubEnv('WOMPI_EVENTS_KEY_PRODUCTION', productionEventsSecret);
+    const event = signedEvent('APPROVED', 'prod', productionEventsSecret);
+    const res = makeResponse();
+
+    await handler({ method: 'POST', headers: {}, body: event }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://production.wompi.co/v1/transactions/sandbox-transaction-1',
+    );
+    expect(fetchMock.mock.calls[0][1].headers.Authorization)
+      .toBe('Bearer prv_prod_production-unit-test');
+    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith(
+      'process_verified_wompi_event_after_requote',
+      expect.objectContaining({ p_provider_status: 'approved' }),
+    );
+  });
+
   it('rejects non-Sandbox configuration before contacting Wompi', async () => {
     vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
     const res = makeResponse();
@@ -451,33 +478,48 @@ describe('Wompi transaction webhook', () => {
   it.each([
     ['network error', new Error('network')],
     ['timeout', Object.assign(new Error('timeout'), { name: 'AbortError' })],
-  ])('treats a provider %s as retryable without calling the processor', async (_case, error) => {
+  ])('retries a transient provider %s once before processing', async (_case, error) => {
     fetchMock.mockRejectedValueOnce(error);
-    const warningSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const res = makeResponse();
 
     await handler({ method: 'POST', headers: {}, body: signedEvent('APPROVED') }, res);
 
-    expect(res.statusCode).toBe(503);
-    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
-    expect([...warningSpy.mock.calls, ...errorSpy.mock.calls]).toContainEqual([
-      'wompi_webhook', expect.objectContaining({
-        category: 'provider_unavailable',
-        retryable: true,
-        http_status: 503,
-      }),
-    ]);
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith(
+      'process_verified_wompi_event_after_requote',
+      expect.anything(),
+    );
   });
 
-  it.each([408, 429, 500, 503])('treats provider HTTP %s as retryable', async (status) => {
+  it.each([408, 429, 500, 503])('retries provider HTTP %s once before processing', async (status) => {
     fetchMock.mockResolvedValueOnce(new Response('ignored', { status }));
     const res = makeResponse();
 
     await handler({ method: 'POST', headers: {}, body: signedEvent('APPROVED') }, res);
 
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith(
+      'process_verified_wompi_event_after_requote',
+      expect.anything(),
+    );
+  });
+
+  it('returns a retryable error after both provider reads fail', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('ignored', { status: 503 }))
+      .mockResolvedValueOnce(new Response('ignored', { status: 503 }));
+    const res = makeResponse();
+
+    await handler({ method: 'POST', headers: {}, body: signedEvent('APPROVED') }, res);
+
     expect(res.statusCode).toBe(503);
-    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(supabaseAdmin!.rpc).not.toHaveBeenCalledWith(
+      'process_verified_wompi_event_after_requote',
+      expect.anything(),
+    );
   });
 
   it.each([

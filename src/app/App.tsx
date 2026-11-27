@@ -50,6 +50,7 @@ import {
   getMyOrder,
   listMyOrders,
   listShippingDestinations,
+  verifyWompiPaymentReturn,
   type ShippingQuote,
   type ShippingQuoteRequest,
 } from '../lib/order-service';
@@ -61,6 +62,7 @@ import {
   submitCheckoutPayment,
 } from '../lib/checkout-quote-flow';
 import { getPaymentReturnDestination, isPaymentReturnPath } from '../lib/payment-return';
+import { getPaymentStatusMessage } from '../lib/payment-status-display';
 import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_TOTAL_IMAGES, normalizeProductSizes, normalizeProductSpecifications, submitAdminProductForm, validateProductForm } from '../lib/admin-product-form';
 import { buildAdminProductPayload } from '../lib/admin-product-payload';
 import { filterAdminProducts, type AdminProductStatusFilter } from '../lib/admin-product-list';
@@ -341,6 +343,7 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending_payment: "Pendiente de pago",
   pending: "Pendiente",
   confirmed: "Confirmado",
   processing: "En preparación",
@@ -348,6 +351,8 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   delivered: "Entregado",
   cancelled: "Cancelado",
   refunded: "Reembolsado",
+  paid: "Pagado",
+  payment_review: "Revisión de pago",
 };
 
 // ─── SHARED UI ────────────────────────────────────────────────────────────────
@@ -3203,12 +3208,12 @@ function AccountPage({ onNavigate, onLogout, authUser, addresses, onCreateAddres
                         {new Date(order.createdAt).toLocaleString("es-CO")}
                       </p>
                     </div>
-                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${order.status === "cancelled" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-                      {order.status === "pending_payment" ? "Pendiente de pago" : ORDER_STATUS_LABELS[order.status] ?? order.status}
+                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${order.status === "cancelled" ? "border-red-200 bg-red-50 text-red-700" : order.status === "paid" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+                      {ORDER_STATUS_LABELS[order.status] ?? order.status}
                     </span>
                   </div>
                   <p className="mt-3 text-sm text-slate-600">
-                    Pedido registrado; no se ha iniciado ni cobrado ningún pago.
+                    {getPaymentStatusMessage(order.paymentStatus, order.status)}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-slate-800">
                     {order.shippingQuoteId
@@ -5739,6 +5744,11 @@ export default function App() {
   const [profileRole, setProfileRole] = useState<string | null>(null);
   const [profileAccessError, setProfileAccessError] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [paymentReturnAttempt, setPaymentReturnAttempt] = useState(0);
+  const [paymentReturnResult, setPaymentReturnResult] = useState<
+    | { state: 'idle' | 'loading' | 'login_required' | 'error'; message: string }
+    | { state: 'verified'; paymentStatus: string; orderStatus: string }
+  >({ state: 'idle', message: '' });
   const [homeContent, setHomeContent] = useState<HomePageContent>({
     heroTitle: DEFAULT_HERO_TITLE,
     heroSubtitle: DEFAULT_HERO_SUBTITLE,
@@ -5898,6 +5908,47 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (view !== 'payment-return' || !authReady) return;
+    const query = new URLSearchParams(window.location.search);
+    const orderId = query.get('order_id');
+    const transactionId = query.get('id');
+    if (!orderId || !transactionId) {
+      setPaymentReturnResult({
+        state: 'error',
+        message: 'No se recibió la referencia necesaria para verificar el pago. Consulta tus pedidos.',
+      });
+      return;
+    }
+    if (!authUser) {
+      setPaymentReturnResult({
+        state: 'login_required',
+        message: 'Inicia sesión con la cuenta del pedido para consultar el estado real del pago.',
+      });
+      return;
+    }
+
+    let active = true;
+    setPaymentReturnResult({ state: 'loading', message: 'Consultando el estado del pago con Wompi…' });
+    void verifyWompiPaymentReturn(orderId, transactionId)
+      .then((result) => {
+        if (!active) return;
+        setPaymentReturnResult({
+          state: 'verified',
+          paymentStatus: result.paymentStatus,
+          orderStatus: result.orderStatus,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setPaymentReturnResult({
+          state: 'error',
+          message: 'No fue posible verificar el pago. Puedes reintentar o revisar tus pedidos.',
+        });
+      });
+    return () => { active = false; };
+  }, [authReady, authUser?.id, paymentReturnAttempt, view]);
+
+  useEffect(() => {
     if (!authReady) return;
     if (!isAdmin && view === "admin") {
       logAuthDiagnostic("route-guard.redirect", { userId: authUser?.id, email: authUser?.email, sessionPresent: Boolean(authUser), isAdmin: false, redirectTo: "admin-login" });
@@ -5966,6 +6017,12 @@ export default function App() {
     setIsAdmin(adminStatus);
     setProfileRole(role);
     setProfileAccessError(false);
+  };
+
+  const handleLoginNavigation = (destination: View) => {
+    const query = new URLSearchParams(window.location.search);
+    const hasPaymentReturn = query.has('order_id') && query.has('id');
+    navigate(destination === 'home' && hasPaymentReturn ? 'payment-return' : destination);
   };
 
   const handleLogout = async () => {
@@ -6340,19 +6397,37 @@ export default function App() {
       {view === "payment-return" && (
         <main className="mx-auto max-w-3xl px-4 py-12">
           <h1 className="text-2xl font-bold">Regreso del checkout</h1>
-          <p className="mt-3 text-slate-600">
-            El retorno no confirma el pago. Consulta tus pedidos desde tu cuenta.
+          <p className="mt-3 text-slate-600" role="status" aria-live="polite">
+            {!authReady
+              ? 'Verificando tu sesión…'
+              : paymentReturnResult.state === 'verified'
+                ? getPaymentStatusMessage(
+                  paymentReturnResult.paymentStatus,
+                  paymentReturnResult.orderStatus as Order['status'],
+                )
+                : paymentReturnResult.message}
           </p>
-          <button
-            type="button"
-            onClick={() => navigate(getPaymentReturnDestination(Boolean(authUser)))}
-          >
-            {authUser ? "Ir a Mi cuenta" : "Inicia sesión para consultar tus pedidos"}
-          </button>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {authReady && paymentReturnResult.state === 'login_required' && (
+              <button type="button" onClick={() => navigate('login')}>
+                Iniciar sesión para verificar
+              </button>
+            )}
+            {paymentReturnResult.state === 'error' && authUser && (
+              <button type="button" onClick={() => setPaymentReturnAttempt((attempt) => attempt + 1)}>
+                Reintentar verificación
+              </button>
+            )}
+            {authReady && authUser && (
+              <button type="button" onClick={() => navigate(getPaymentReturnDestination(true))}>
+                Ir a Mi cuenta
+              </button>
+            )}
+          </div>
         </main>
       )}
-      {view === "login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
-      {view === "register" && <LoginPage isRegister={true} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
+      {view === "login" && <LoginPage isRegister={false} onNavigate={handleLoginNavigation} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
+      {view === "register" && <LoginPage isRegister={true} onNavigate={handleLoginNavigation} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "admin-login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "password-reset" && <PasswordRecoveryPage onNavigate={navigate} />}
       {view === "account" && (

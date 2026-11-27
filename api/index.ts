@@ -74,6 +74,13 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
     return module.default(req, res);
   }
 
+  const paymentStatusMatch = pathname.match(/^\/api\/orders\/([^/]+)\/payment-status$/);
+  if (paymentStatusMatch) {
+    const module = await import('./orders/[id].ts');
+    req.query = { ...(req.query ?? {}), id: paymentStatusMatch[1], action: 'payment-status' };
+    return module.default(req, res);
+  }
+
   const paymentSessionMatch = pathname.match(/^\/api\/orders\/([^/]+)\/payment-session$/);
   if (paymentSessionMatch) {
     if (req.method !== 'POST') {

@@ -107,8 +107,8 @@ export function getWompiRuntimeConfig(
   const privateKeyName = mode === 'sandbox'
     ? 'WOMPI_PRIVATE_KEY'
     : 'WOMPI_PRIVATE_KEY_PRODUCTION';
-  const publicKeyPrefix = mode === 'sandbox' ? 'pub_test_' : null;
-  const privateKeyPrefix = mode === 'sandbox' ? 'prv_test_' : null;
+  const publicKeyPrefix = mode === 'sandbox' ? 'pub_test_' : 'pub_prod_';
+  const privateKeyPrefix = mode === 'sandbox' ? 'prv_test_' : 'prv_prod_';
 
   const configuredApiUrl = requiredValue(environment, apiUrlName);
   let parsedApiUrl: URL;
@@ -121,8 +121,7 @@ export function getWompiRuntimeConfig(
   const path = parsedApiUrl.pathname.replace(/\/+$/, '');
   const hostAllowed = mode === 'sandbox'
     ? parsedApiUrl.hostname === 'sandbox.wompi.co'
-    : parsedApiUrl.hostname.endsWith('.wompi.co')
-      && parsedApiUrl.hostname !== 'sandbox.wompi.co';
+    : parsedApiUrl.hostname === 'production.wompi.co';
   if (parsedApiUrl.protocol !== 'https:'
     || !hostAllowed
     || parsedApiUrl.port
@@ -133,7 +132,7 @@ export function getWompiRuntimeConfig(
     || (path !== '' && path !== '/v1')) {
     const hostRequirement = mode === 'sandbox'
       ? 'https://sandbox.wompi.co/v1'
-      : 'a verified HTTPS Wompi production host ending in .wompi.co';
+      : 'https://production.wompi.co/v1';
     throw new RuntimeConfigurationError(
       `${apiUrlName} must use ${hostRequirement} without credentials, port, query, or fragment.`,
     );
@@ -157,29 +156,55 @@ export function getWompiRuntimeConfig(
   };
 }
 
+export function getWompiPaymentSessionsEnabled(
+  environment: RuntimeEnvironment = process.env,
+): boolean {
+  const value = environment.WOMPI_PAYMENT_SESSIONS_ENABLED;
+  return typeof value === 'string' && value.trim().toLowerCase() === 'true';
+}
+
+export function getWompiPaymentSessionsAllowedUserId(
+  mode: WompiMode,
+  environment: RuntimeEnvironment = process.env,
+): string | null {
+  const value = mode === 'production'
+    ? requiredValue(environment, 'WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID')
+    : optionalValue(environment, 'WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID');
+  if (value && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new RuntimeConfigurationError('WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID must be a UUID.');
+  }
+  return value;
+}
+
 export function getWompiEventsSecret(
   mode: WompiMode,
   environment: RuntimeEnvironment = process.env,
 ): string {
-  if (mode === 'production') {
-    return requiredValue(environment, 'WOMPI_EVENTS_KEY_PRODUCTION');
+  const selectedName = mode === 'production'
+    ? 'WOMPI_EVENTS_KEY_PRODUCTION'
+    : environment.WOMPI_SANDBOX_EVENTS_SECRET !== undefined
+      ? 'WOMPI_SANDBOX_EVENTS_SECRET'
+      : 'WOMPI_EVENTS_SECRET';
+  const secret = requiredValue(environment, selectedName);
+  const expectedPrefix = mode === 'production' ? 'prod_events_' : 'test_events_';
+  if (!secret.startsWith(expectedPrefix)) {
+    throw new RuntimeConfigurationError(`${selectedName} has an invalid prefix for ${mode}.`);
   }
-
-  const selectedName = environment.WOMPI_SANDBOX_EVENTS_SECRET !== undefined
-    ? 'WOMPI_SANDBOX_EVENTS_SECRET'
-    : 'WOMPI_EVENTS_SECRET';
-  return requiredValue(environment, selectedName);
+  return secret;
 }
 
 export function getWompiReturnUrl(
   config: WompiRuntimeConfig,
   environment: RuntimeEnvironment = process.env,
+  orderId?: string,
 ): string | undefined {
-  if (config.mode !== 'sandbox') return undefined;
-
-  const configuredUrl = optionalValue(environment, 'WOMPI_SANDBOX_RETURN_URL');
+  const production = config.mode === 'production';
+  const configuredUrl = optionalValue(
+    environment,
+    production ? 'WOMPI_RETURN_URL_PRODUCTION' : 'WOMPI_SANDBOX_RETURN_URL',
+  );
   const allowedOrigins = new Set(
-    (environment.WOMPI_SANDBOX_RETURN_ORIGINS ?? '')
+    (environment[production ? 'WOMPI_RETURN_ORIGINS_PRODUCTION' : 'WOMPI_SANDBOX_RETURN_ORIGINS'] ?? '')
       .split(',')
       .map((origin) => origin.trim())
       .filter(Boolean),
@@ -207,8 +232,29 @@ export function getWompiReturnUrl(
       }
     });
 
-    return originAllowed ? url.toString() : undefined;
+    if (!originAllowed) return undefined;
+    if (orderId !== undefined) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+        return undefined;
+      }
+      url.searchParams.set('order_id', orderId);
+    }
+    return url.toString();
   } catch {
     return undefined;
+  }
+}
+
+export function validateWompiPaymentConfiguration(
+  environment: RuntimeEnvironment = process.env,
+): void {
+  const config = getWompiRuntimeConfig(environment);
+  getWompiEventsSecret(config.mode, environment);
+  getWompiPaymentSessionsAllowedUserId(config.mode, environment);
+  if (config.mode === 'production'
+    && !getWompiReturnUrl(config, environment, '00000000-0000-4000-8000-000000000000')) {
+    throw new RuntimeConfigurationError(
+      'WOMPI_RETURN_URL_PRODUCTION and WOMPI_RETURN_ORIGINS_PRODUCTION must allow the payment return URL.',
+    );
   }
 }

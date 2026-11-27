@@ -6,6 +6,7 @@ import {
   getWompiRuntimeConfig,
   type WompiRuntimeConfig,
 } from '../../lib/api-helpers/runtime-config.ts';
+import { fetchWompiReadWithRetry, retryIdempotentRpc } from '../../lib/api-helpers/wompi-retries.ts';
 
 const MAX_WEBHOOK_BODY_BYTES = 65_536;
 const MAX_WOMPI_TRANSACTION_RESPONSE_BYTES = 65_536;
@@ -245,12 +246,10 @@ export async function correlateWompiTransaction(input: {
     return rejectedCorrelation('unknown_event_status');
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), WOMPI_TRANSACTION_LOOKUP_TIMEOUT_MS);
   let response: Response;
   let responseText: string;
   try {
-    response = await (input.fetchImpl ?? fetch)(
+    response = await fetchWompiReadWithRetry(
       `${config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId)}`,
       {
         method: 'GET',
@@ -259,8 +258,9 @@ export async function correlateWompiTransaction(input: {
           Accept: 'application/json',
         },
         redirect: 'error',
-        signal: controller.signal,
       },
+      WOMPI_TRANSACTION_LOOKUP_TIMEOUT_MS,
+      input.fetchImpl ?? fetch,
     );
     if (response.status >= 500 || response.status === 408 || response.status === 429) {
       return rejectedCorrelation('provider_unavailable', true);
@@ -269,8 +269,6 @@ export async function correlateWompiTransaction(input: {
     responseText = await response.text();
   } catch {
     return rejectedCorrelation('provider_unavailable', true);
-  } finally {
-    clearTimeout(timeout);
   }
 
   if (Buffer.byteLength(responseText, 'utf8') > MAX_WOMPI_TRANSACTION_RESPONSE_BYTES) {
@@ -548,18 +546,33 @@ export default async function handler(req: any, res: any) {
   const eventFingerprint = createHash('sha256')
     .update(`${event.event}:${event.timestamp}:${String(checksum).toLowerCase()}`)
     .digest('hex');
-  const { data: result, error } = await supabaseAdmin.rpc('process_verified_wompi_event_after_requote', {
-    p_event_fingerprint: eventFingerprint,
-    p_provider_event_id: null,
-    p_reference: correlation.internalReference,
-    p_transaction_id: correlation.transactionId,
-    p_event_type: event.event,
-    p_provider_status: providerStatusMap[correlation.officialStatus],
-    p_amount: correlation.amountInCents / 100,
-    p_currency: correlation.currency,
-    p_received_at: new Date().toISOString(),
-    p_provider_transaction_reference: correlation.providerTransactionReference,
-  });
+  let processing;
+  try {
+    processing = await retryIdempotentRpc(() => supabaseAdmin.rpc('process_verified_wompi_event_after_requote', {
+      p_event_fingerprint: eventFingerprint,
+      p_provider_event_id: null,
+      p_reference: correlation.internalReference,
+      p_transaction_id: correlation.transactionId,
+      p_event_type: event.event,
+      p_provider_status: providerStatusMap[correlation.officialStatus],
+      p_amount: correlation.amountInCents / 100,
+      p_currency: correlation.currency,
+      p_received_at: new Date().toISOString(),
+      p_provider_transaction_reference: correlation.providerTransactionReference,
+    }));
+  } catch {
+    return rejectWebhook(
+      req,
+      res,
+      503,
+      'No se pudo procesar el evento de pago.',
+      'processing',
+      'payment_event_processing_failed',
+      true,
+    );
+  }
+  const result = typeof processing.data === 'string' ? processing.data : 'invalid_result';
+  const { error } = processing;
 
   if (error || !['applied', 'duplicate', 'stale', 'review_required'].includes(result)) {
     return rejectWebhook(

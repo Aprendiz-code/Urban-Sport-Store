@@ -6,8 +6,10 @@ import {
   getDeploymentEnvironment,
   getSupabaseRuntimeConfig,
   getWompiEventsSecret,
+  getWompiPaymentSessionsEnabled,
   getWompiReturnUrl,
   getWompiRuntimeConfig,
+  validateWompiPaymentConfiguration,
   RuntimeConfigurationError,
 } from '../../lib/api-helpers/runtime-config.js';
 
@@ -25,9 +27,9 @@ function sandboxEnvironment(overrides: Record<string, string | undefined> = {}) 
     WOMPI_API_BASE_URL_PRODUCTION: 'https://production.wompi.co/v1',
     WOMPI_PUBLIC_KEY_PRODUCTION: 'pub_prod_production-unit-test',
     WOMPI_PRIVATE_KEY_PRODUCTION: 'prv_prod_production-unit-test',
-    WOMPI_SANDBOX_EVENTS_SECRET: 'sandbox-events-unit-test',
-    WOMPI_EVENTS_SECRET: 'legacy-sandbox-events-unit-test',
-    WOMPI_EVENTS_KEY_PRODUCTION: 'production-events-unit-test',
+    WOMPI_SANDBOX_EVENTS_SECRET: 'test_events_sandbox-unit-test',
+    WOMPI_EVENTS_SECRET: 'test_events_legacy-sandbox-unit-test',
+    WOMPI_EVENTS_KEY_PRODUCTION: 'prod_events_production-unit-test',
     ...overrides,
   };
 }
@@ -36,6 +38,7 @@ function productionEnvironment(overrides: Record<string, string | undefined> = {
   return sandboxEnvironment({
     VERCEL_ENV: 'production',
     WOMPI_ENVIRONMENT: 'production',
+    WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     ...overrides,
   });
 }
@@ -109,7 +112,22 @@ describe('server runtime configuration', () => {
       .toThrow('WOMPI_PUBLIC_KEY_PRODUCTION is missing');
   });
 
-  it('preserves Sandbox event-secret priority and rejects a defined-but-empty preferred value', () => {
+  it('enables payment sessions only for an explicit true value and fails closed otherwise', () => {
+    expect(getWompiPaymentSessionsEnabled(sandboxEnvironment({
+      WOMPI_PAYMENT_SESSIONS_ENABLED: 'true',
+    }))).toBe(true);
+    expect(getWompiPaymentSessionsEnabled(sandboxEnvironment({
+      WOMPI_PAYMENT_SESSIONS_ENABLED: undefined,
+    }))).toBe(false);
+    expect(getWompiPaymentSessionsEnabled(sandboxEnvironment({
+      WOMPI_PAYMENT_SESSIONS_ENABLED: 'false',
+    }))).toBe(false);
+    expect(getWompiPaymentSessionsEnabled(sandboxEnvironment({
+      WOMPI_PAYMENT_SESSIONS_ENABLED: 'yes',
+    }))).toBe(false);
+  });
+
+  it('preserves Sandbox event-secret priority and rejects invalid or empty values', () => {
     const environment = sandboxEnvironment();
     expect(getWompiEventsSecret('sandbox', environment)).toBe(environment.WOMPI_SANDBOX_EVENTS_SECRET);
     expect(getWompiEventsSecret('sandbox', {
@@ -120,12 +138,19 @@ describe('server runtime configuration', () => {
       ...environment,
       WOMPI_SANDBOX_EVENTS_SECRET: '',
     })).toThrow('WOMPI_SANDBOX_EVENTS_SECRET is missing or empty');
+    expect(() => getWompiEventsSecret('sandbox', {
+      ...environment,
+      WOMPI_SANDBOX_EVENTS_SECRET: 'wrong-prefix',
+    })).toThrow('WOMPI_SANDBOX_EVENTS_SECRET has an invalid prefix for sandbox');
   });
 
   it('requires the dedicated production events key and rejects Sandbox fallbacks', () => {
     const environment = productionEnvironment({ WOMPI_EVENTS_KEY_PRODUCTION: undefined });
     expect(() => getWompiEventsSecret('production', environment))
       .toThrow('WOMPI_EVENTS_KEY_PRODUCTION is missing or empty');
+    expect(() => getWompiEventsSecret('production', productionEnvironment({
+      WOMPI_EVENTS_KEY_PRODUCTION: 'test_events_not-production',
+    }))).toThrow('WOMPI_EVENTS_KEY_PRODUCTION has an invalid prefix for production');
   });
 
   it('rejects Production Wompi mode outside a Vercel Production deployment', () => {
@@ -136,7 +161,13 @@ describe('server runtime configuration', () => {
   it('does not accept the Sandbox host for an explicitly selected Production mode', () => {
     expect(() => getWompiRuntimeConfig(productionEnvironment({
       WOMPI_API_BASE_URL_PRODUCTION: 'https://sandbox.wompi.co/v1',
-    }))).toThrow('WOMPI_API_BASE_URL_PRODUCTION must use a verified HTTPS Wompi production host');
+    }))).toThrow('WOMPI_API_BASE_URL_PRODUCTION must use https://production.wompi.co/v1');
+  });
+
+  it('accepts only the documented Wompi Production host', () => {
+    expect(() => getWompiRuntimeConfig(productionEnvironment({
+      WOMPI_API_BASE_URL_PRODUCTION: 'https://api.wompi.co/v1',
+    }))).toThrow('WOMPI_API_BASE_URL_PRODUCTION must use https://production.wompi.co/v1');
   });
 
   it('keeps the return URL Sandbox-only', () => {
@@ -157,6 +188,43 @@ describe('server runtime configuration', () => {
       WOMPI_SANDBOX_RETURN_URL: 'https://store.example/checkout/return',
       WOMPI_SANDBOX_RETURN_ORIGINS: 'https://store.example',
     }))).toBeUndefined();
+  });
+
+  it('builds a Production return URL with an order ID only for the allowlisted origin', () => {
+    const config = getWompiRuntimeConfig(productionEnvironment());
+    const environment = productionEnvironment({
+      WOMPI_RETURN_URL_PRODUCTION: 'https://store.example/checkout/return',
+      WOMPI_RETURN_ORIGINS_PRODUCTION: 'https://store.example',
+    });
+
+    expect(getWompiReturnUrl(config, environment, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))
+      .toBe('https://store.example/checkout/return?order_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    expect(getWompiReturnUrl(config, productionEnvironment({
+      ...environment,
+      WOMPI_RETURN_ORIGINS_PRODUCTION: 'https://other.example',
+    }), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toBeUndefined();
+  });
+
+  it('preflights all required Production payment configuration without exposing values', () => {
+    const environment = productionEnvironment({
+      WOMPI_RETURN_URL_PRODUCTION: 'https://store.example/checkout/return',
+      WOMPI_RETURN_ORIGINS_PRODUCTION: 'https://store.example',
+    });
+    expect(() => validateWompiPaymentConfiguration(environment)).not.toThrow();
+
+    expect(() => validateWompiPaymentConfiguration({
+      ...environment,
+      WOMPI_PRIVATE_KEY_PRODUCTION: '',
+    })).toThrow('WOMPI_PRIVATE_KEY_PRODUCTION is missing or empty');
+    expect(() => validateWompiPaymentConfiguration({
+      ...environment,
+      WOMPI_PRIVATE_KEY_PRODUCTION: 'prv_prod_synthetic-test-value',
+      WOMPI_RETURN_URL_PRODUCTION: undefined,
+    })).toThrow('WOMPI_RETURN_URL_PRODUCTION and WOMPI_RETURN_ORIGINS_PRODUCTION');
+    expect(() => validateWompiPaymentConfiguration({
+      ...environment,
+      WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID: undefined,
+    })).toThrow('WOMPI_PAYMENT_SESSIONS_ALLOWED_USER_ID is missing or empty');
   });
 
   it('does not put backend-only credentials in frontend source', () => {

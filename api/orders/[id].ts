@@ -1,6 +1,14 @@
 import { jsonError, jsonResponse } from '../../lib/api-helpers/response.ts';
 import { supabaseAdmin } from '../../lib/api-helpers/supabase.ts';
-import { handleOrderRequote, handlePaymentSession } from '../../lib/api-helpers/order-actions.ts';
+import {
+  handleOrderRequote,
+  handlePaymentSession,
+  handleWompiPaymentReturn,
+} from '../../lib/api-helpers/order-actions.ts';
+import {
+  getWompiPaymentSessionsEnabled,
+  validateWompiPaymentConfiguration,
+} from '../../lib/api-helpers/runtime-config.ts';
 import {
   authenticateOrderRequest,
   createUserOrderClient,
@@ -12,10 +20,15 @@ import {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+if (getWompiPaymentSessionsEnabled()) validateWompiPaymentConfiguration();
+
 export default async function handler(req: any, res: any) {
   const action = req.query?.action;
   if (action === 'payment-session') {
     return handlePaymentSession(req, res);
+  }
+  if (action === 'payment-status') {
+    return handleWompiPaymentReturn(req, res);
   }
   if (action === 'requote') {
     return handleOrderRequote(req, res);
