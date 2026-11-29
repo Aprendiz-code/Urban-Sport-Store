@@ -10,9 +10,9 @@ import {
   Menu, PanelLeftClose, PanelLeftOpen, MoreHorizontal
 } from "lucide-react";
 import "./admin-panel.css";
+import "./components/home-page.css";
 import HorizontalProductCarousel from "./components/ProductCarousel";
-import CategoryBar from "./components/CategoryBar";
-import HomePromoCarousel from "./components/HomePromoCarousel";
+import HomeHero from "./components/HomePromoCarousel";
 import AdminShippingRates from "./components/AdminShippingRates";
 import { STORE_CONFIG } from "./store-config";
 
@@ -72,6 +72,8 @@ import Toaster from './components/LazyToaster';
 import { toast } from '../lib/lazyToast';
 import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainProduct, ShippingDestination } from '../types/domain';
 import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
+import shoeCategoryFallback from "../../img. categorias/Zapatos.jpg";
+import urbanCategoryFallback from "../../img. categorias/Ropa hombre.jpg";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -205,7 +207,7 @@ const DEFAULT_HERO_TITLE = "VISTE TU ESTILO. MARCA LA DIFERENCIA.";
 const DEFAULT_HERO_SUBTITLE = "Explora calzado, ropa deportiva y accesorios para completar tu estilo.";
 const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&w=1600&h=900&q=85";
 const TOP_BENEFITS_MESSAGES = [
-  "Consulta cobertura, tarifa y plazo de envío antes de pagar",
+  "Envío gratis a toda Colombia por compras superiores a $300.000",
   "Compra 100% segura: aceptamos todos los medios de pago",
   "Atención y soporte 24/7 para resolver tus dudas",
   "Productos 100% originales con garantía de marca",
@@ -687,7 +689,7 @@ function ProductCard({ product, onSelect, onAddToCart }: {
 
 // ─── NAVBAR ──────────────────────────────────────────────────────────────────
 
-function TopBenefitsBar() {
+function TopBenefitsBar({ compact = false }: { compact?: boolean } = {}) {
   const benefits = TOP_BENEFITS_MESSAGES;
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -771,6 +773,14 @@ function TopBenefitsBar() {
           animation: benefit-exit 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
+        .top-benefits-bar--compact {
+          height: 32px;
+        }
+
+        .top-benefits-bar--compact .benefit-message {
+          font-size: 0.73rem;
+        }
+
         .top-benefits-bar:hover .benefit-message,
         .top-benefits-bar:focus-within .benefit-message {
           animation-play-state: paused;
@@ -817,7 +827,7 @@ function TopBenefitsBar() {
       `}</style>
 
       <div
-        className="top-benefits-bar"
+        className={`top-benefits-bar${compact ? " top-benefits-bar--compact" : ""}`}
         aria-live={isPaused ? "polite" : "off"}
         aria-atomic="true"
         onMouseEnter={() => setIsPaused(true)}
@@ -875,10 +885,17 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
     return () => { if (suggestTimer.current) window.clearTimeout(suggestTimer.current); };
   }, [searchVal, products]);
 
+  const scrollToHomeSection = (sectionId: string) => {
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50">
-        <TopBenefitsBar />
+        {currentView === "home" ? <TopBenefitsBar compact /> : <TopBenefitsBar />}
 
         <div className="border-b border-slate-100 bg-white/95 shadow-sm backdrop-blur-sm">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6 sm:gap-4">
@@ -891,7 +908,17 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
               </span>
             </button>
 
-            <div className="hidden flex-1 max-w-xl sm:flex relative">
+            {currentView === "home" && (
+              <nav className="home-header-nav" aria-label="Navegación principal">
+                <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Inicio</button>
+                <button type="button" onClick={() => scrollToHomeSection("home-categories")}>Categorías</button>
+                <button type="button" onClick={() => scrollToHomeSection("home-featured")}>Destacados</button>
+                <button type="button" onClick={() => scrollToHomeSection("shipping-policy")}>Envíos</button>
+                <button type="button" onClick={() => onNavigate("contact")}>Contacto</button>
+              </nav>
+            )}
+
+            <div className={`hidden flex-1 max-w-xl sm:flex relative ${currentView === "home" ? "home-header-search" : ""}`}>
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={searchVal} onChange={(e) => setSearchVal(e.target.value)}
@@ -1021,6 +1048,16 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
               </div>
             )}
           </div>
+
+          {currentView === "home" && (
+            <nav className="home-mobile-nav" aria-label="Navegación principal">
+              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Inicio</button>
+              <button type="button" onClick={() => scrollToHomeSection("home-categories")}>Categorías</button>
+              <button type="button" onClick={() => scrollToHomeSection("home-featured")}>Destacados</button>
+              <button type="button" onClick={() => scrollToHomeSection("shipping-policy")}>Envíos</button>
+              <button type="button" onClick={() => onNavigate("contact")}>Contacto</button>
+            </nav>
+          )}
 
         </div>
       </header>
@@ -1228,14 +1265,13 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
     return null;
   }
 
-  function HomePage({ onNavigate, onSelectProduct, onAddToCart, onCategorySelect, content, products, categories, selectedCategory, featuredProducts, newArrivalsProducts, saleProducts, productsStatus, onRetryProducts }: {
+  function HomePage({ onNavigate, onSelectProduct, onAddToCart, onCategorySelect, content, products, categories, featuredProducts, newArrivalsProducts, saleProducts, productsStatus, onRetryProducts }: {
   onNavigate: (v: View) => void; onSelectProduct: (p: Product) => void;
   onAddToCart: (p: Product, size: string, color: string) => void;
   onCategorySelect: (c: Category | null) => void;
   content: HomePageContent;
   products: Product[];
   categories: CategoryOption[];
-  selectedCategory: Category | null;
   featuredProducts: Product[];
   newArrivalsProducts: Product[];
   saleProducts: Product[];
@@ -1246,6 +1282,64 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
   const newArrivals = newArrivalsProducts;
   const onSale = saleProducts;
   const homeCategories = HOME_COLLECTIONS;
+  const runningCategory = categories.find((category) => category.name.toLowerCase().includes("running"))?.name
+    ?? products.find((product) => product.subcategory.toLowerCase().includes("running"))?.category
+    ?? "Tenis Hombre";
+  const homeVisualCategories = [
+    {
+      title: "Zapatillas hombre",
+      detail: "Rendimiento para todos los días",
+      filterCategory: "Tenis Hombre",
+      image: products.find((product) => product.gender === "Hombre" && product.category === "Tenis Hombre")?.image ?? shoeCategoryFallback,
+      number: "01",
+    },
+    {
+      title: "Zapatillas mujer",
+      detail: "Comodidad que te acompaña",
+      filterCategory: "Tenis Mujer",
+      image: products.find((product) => product.gender === "Mujer" && product.category === "Tenis Mujer")?.image ?? "/images/hero-ecom.jpg",
+      number: "02",
+    },
+    {
+      title: "Running",
+      detail: "Corre a tu propio ritmo",
+      filterCategory: runningCategory,
+      image: products.find((product) => product.subcategory.toLowerCase().includes("running"))?.image ?? "/images/hero-ecom.jpg",
+      number: "03",
+    },
+    {
+      title: "Estilo urbano",
+      detail: "Deporte fuera de la cancha",
+      filterCategory: "Ropa Hombre",
+      image: products.find((product) => product.category.startsWith("Ropa"))?.image ?? urbanCategoryFallback,
+      number: "04",
+    },
+  ];
+
+  useEffect(() => {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".home-category-card.card-reveal"));
+    if (cards.length === 0) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cards.forEach((card) => card.classList.add("is-visible"));
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries, currentObserver) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        currentObserver.unobserve(entry.target);
+      });
+    }, {
+      threshold: 0.15,
+      rootMargin: "0px 0px -50px 0px",
+    });
+
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, []);
+
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL?.trim() || STORE_CONFIG.privacyPolicyPath;
   const newsletterAvailable = content.newsletterEnabled === true && (!import.meta.env.DEV || Boolean(import.meta.env.VITE_API_URL?.trim()));
@@ -1254,6 +1348,12 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
   const [newsletterMessage, setNewsletterMessage] = useState("");
   const [newsletterError, setNewsletterError] = useState(false);
   const [newsletterConsent, setNewsletterConsent] = useState(false);
+  const scrollToOffers = () => {
+    (document.getElementById("home-offers") ?? document.getElementById("home-featured"))?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  };
 
   const handleNewsletterSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1296,20 +1396,52 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
 
   return (
     <>
-    <main>
-      <HomePromoCarousel />
-
-      <CategoryBar
-        categories={[...new Set([...categories.map((category) => category.name), ...getProductCategories(products)])]}
-        activeCategory={selectedCategory}
-        onSelect={onCategorySelect}
+    <main className="home-page">
+      <HomeHero
+        title={content.heroTitle || DEFAULT_HERO_TITLE}
+        subtitle={content.heroSubtitle || DEFAULT_HERO_SUBTITLE}
+        onBrowse={() => onNavigate("catalog")}
+        onOffers={scrollToOffers}
       />
 
-      <section className="mx-auto max-w-7xl px-3 py-6 sm:px-4 sm:py-12 md:px-6 md:py-16">
-        <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
+      <section id="home-categories" className="home-categories" aria-labelledby="home-categories-title">
+        <div className="home-shell">
+          <div className="home-section-intro">
+            <p className="home-section-kicker">Encuentra tu línea</p>
+            <h2 className="home-section-heading" id="home-categories-title" data-outline="COLECCIONES" aria-label="Compra por categoría">Compra por categoría</h2>
+          </div>
+          <div className="home-category-grid">
+            {homeVisualCategories.map((category) => (
+              <button
+                key={category.number}
+                type="button"
+                className="home-category-card card-reveal"
+                onClick={() => {
+                  onCategorySelect(category.filterCategory);
+                  onNavigate("catalog");
+                }}
+                aria-label={`Ver colección ${category.title}`}
+              >
+                <img src={category.image} alt="" loading="lazy" decoding="async" />
+                <span className="home-category-card__shade" aria-hidden="true" />
+                <span className="home-category-card__number">{category.number} / 04</span>
+                <span className="home-category-card__copy">
+                  <span className="home-category-card__detail">{category.detail}</span>
+                  <span className="home-category-card__title">{category.title}</span>
+                  <span className="home-category-card__action">Explorar <ArrowRight size={16} aria-hidden="true" /></span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="home-featured" className="home-featured">
+        <div className="home-shell home-featured__inner">
+        <div className="home-section-intro home-featured__intro">
           <div>
-            <p className="mb-1 font-display text-sm uppercase tracking-[0.08em] text-[#1e3a8a] sm:text-base">{content.featuredSectionLabel}</p>
-            <h2 className="font-display text-[1.8rem] uppercase leading-[1.05] text-slate-900 sm:text-[2.4rem] md:text-[2.8rem]">PRODUCTOS DESTACADOS</h2>
+            <p className="home-section-kicker">{content.featuredSectionLabel}</p>
+            <h2 className="home-section-heading" data-outline="DESTACADOS" aria-label="Productos destacados">Productos destacados</h2>
           </div>
           {productsStatus === "ready" && featured.length > 0 && (
             <Btn variant="ghost" onClick={() => onNavigate("catalog")} className="hidden sm:flex">
@@ -1334,25 +1466,29 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
         )}
         {productsStatus === "ready" && featured.length > 0 && (
           <>
-            <ProductGrid>
-              {featured.slice(0, 8).map((p) => (
-                <div key={p.id} className="min-w-0">
-                  <ProductCard product={p} onSelect={onSelectProduct} onAddToCart={onAddToCart} />
-                </div>
-              ))}
-            </ProductGrid>
+            <div className="home-featured__products">
+              <ProductGrid>
+                {featured.slice(0, 8).map((p) => (
+                  <div key={p.id} className="min-w-0">
+                    <ProductCard product={p} onSelect={onSelectProduct} onAddToCart={onAddToCart} />
+                  </div>
+                ))}
+              </ProductGrid>
+            </div>
             <Btn variant="ghost" onClick={() => onNavigate("catalog")} className="mt-6 w-full sm:hidden">
               Ver catálogo <ChevronRight size={14} />
             </Btn>
           </>
         )}
+        </div>
       </section>
 
-      {hasRealDiscounts && <section className="mx-auto max-w-7xl px-3 pb-8 sm:px-4 sm:pb-12 md:px-6" aria-label="Productos con descuento">
-        <div className="mb-4 flex items-end justify-between gap-3 sm:mb-6">
+      {hasRealDiscounts && <section id="home-offers" className="home-offers" aria-label="Productos con descuento">
+        <div className="home-shell">
+        <div className="home-section-intro home-offers__intro">
           <div>
-            <p className="mb-1 font-display text-sm uppercase tracking-[0.08em] text-[#c2410c] sm:text-base">{content.saleSectionLabel || "OFERTA ESPECIAL"}</p>
-            <h2 className="font-display text-[1.7rem] uppercase leading-[1.05] text-[#0b1220] sm:text-[2.4rem] md:text-[2.8rem]">{content.saleSectionTitle || "En descuento ahora"}</h2>
+            <p className="home-section-kicker">{content.saleSectionLabel || "OFERTA ESPECIAL"}</p>
+            <h2 className="home-section-heading" data-outline="OFERTAS" aria-label={content.saleSectionTitle || "En descuento ahora"}>{content.saleSectionTitle || "En descuento ahora"}</h2>
           </div>
           <Btn variant="ghost" onClick={() => onNavigate("catalog")} className="shrink-0">
             Ver todos <ChevronRight size={14} />
@@ -1365,14 +1501,16 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
             </div>
           ))}
         </ProductGrid>
+        </div>
       </section>}
 
       {newArrivals.length > 0 && (
-        <section id="home-new-arrivals" className="mx-auto max-w-7xl px-3 py-2 sm:px-4 md:px-6">
-          <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
+        <section id="home-new-arrivals" className="home-new-arrivals">
+          <div className="home-shell">
+          <div className="home-section-intro home-new-arrivals__intro">
             <div>
-              <p className="mb-1 font-display text-sm uppercase tracking-[0.08em] text-emerald-700 sm:text-base">{content.newArrivalsLabel}</p>
-              <h2 className="font-display text-[1.8rem] leading-[1.05] text-slate-900 sm:text-[2.4rem] md:text-[2.8rem]">{content.newArrivalsSectionTitle}</h2>
+              <p className="home-section-kicker">{content.newArrivalsLabel}</p>
+              <h2 className="home-section-heading" data-outline="NUEVOS" aria-label={content.newArrivalsSectionTitle}>{content.newArrivalsSectionTitle}</h2>
             </div>
             <Btn variant="ghost" onClick={() => onNavigate("catalog")} className="hidden sm:flex">
               Ver catálogo <ChevronRight size={14} />
@@ -1388,51 +1526,58 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
           <Btn variant="ghost" onClick={() => onNavigate("catalog")} className="mt-6 w-full sm:hidden">
             Ver catálogo <ChevronRight size={14} />
           </Btn>
+          </div>
         </section>
       )}
 
-      <section className="mx-auto max-w-7xl px-3 py-8 sm:px-4 sm:py-12 md:px-6 md:py-16" aria-labelledby="home-policies-title">
-        <h2 id="home-policies-title" className="mb-6 font-display text-[1.8rem] leading-[1.05] text-slate-900 sm:mb-8 sm:text-[2.4rem]">
-          Compra con tranquilidad
-        </h2>
-        <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
-          <article id="shipping-policy" className="scroll-mt-[13rem] rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.3)] sm:scroll-mt-[8rem] sm:p-6">
-            <div className="mb-4 flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1e3a8a]">
+      <section className="home-value" aria-labelledby="home-policies-title">
+        <div className="home-shell">
+          <div className="home-section-intro">
+            <p className="home-section-kicker">Compra con tranquilidad</p>
+            <h2 id="home-policies-title" className="home-section-heading" data-outline="RESPALDO" aria-label="Confianza en cada paso">Confianza en cada paso</h2>
+          </div>
+          <div className="home-value-grid">
+          <article id="shipping-policy" className="home-value-card scroll-mt-[13rem] sm:scroll-mt-[8rem]">
+            <div className="home-value-card__icon">
                 <Truck size={20} aria-hidden="true" />
-              </span>
-              <h3 className="font-display text-xl leading-tight text-slate-900 sm:text-2xl">Políticas de envío</h3>
             </div>
-            <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
-              Realizamos envíos a toda Colombia. El valor del envío y el tiempo estimado de entrega se calculan de acuerdo con el destino, las características del pedido y la logística disponible para tu ubicación.
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Trabajamos con diferentes opciones de transporte para brindar una entrega segura. La información final de envío se confirmará antes de completar tu compra.
-            </p>
+              <p className="home-value-card__eyebrow">A todo Colombia</p>
+              <h3>Envíos nacionales</h3>
+              <p>Consulta cobertura, tarifa y plazo para tu destino antes de completar la compra.</p>
+              <a href={STORE_CONFIG.shippingPath} className="home-value-card__link">Ver información de envío <ArrowRight size={15} aria-hidden="true" /></a>
           </article>
-          <article id="returns-policy" className="scroll-mt-[13rem] rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.3)] sm:scroll-mt-[8rem] sm:p-6">
-            <div className="mb-4 flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1e3a8a]">
+          <article id="returns-policy" className="home-value-card scroll-mt-[13rem] sm:scroll-mt-[8rem]">
+            <div className="home-value-card__icon">
                 <RefreshCw size={20} aria-hidden="true" />
-              </span>
-              <h3 className="font-display text-xl leading-tight text-slate-900 sm:text-2xl">Políticas de cambios y devoluciones</h3>
             </div>
-            <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
-              Puedes solicitar cambios o devoluciones dentro de los primeros 30 días calendario posteriores a tu compra, siempre que el producto se encuentre en las mismas condiciones en las que fue entregado.
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              El costo del envío de regreso corre por cuenta del cliente. La gestión de la solicitud de cambio o devolución no tiene costo adicional por parte de Urban Sport Store.
-            </p>
+              <p className="home-value-card__eyebrow">30 días calendario</p>
+              <h3>Cambios y devoluciones</h3>
+              <p>Solicita un cambio o devolución dentro de los primeros 30 días, sujeto a las condiciones de la política.</p>
+              <a href={STORE_CONFIG.returnsPath} className="home-value-card__link">Conocer la política <ArrowRight size={15} aria-hidden="true" /></a>
           </article>
+          <article className="home-value-card home-value-card--payments">
+            <div className="home-value-card__icon">
+              <DollarSign size={20} aria-hidden="true" />
+            </div>
+            <p className="home-value-card__eyebrow">Opciones para ti</p>
+            <h3>Métodos de pago</h3>
+            <p>Elige entre medios electrónicos y pago contra entrega según disponibilidad para tu pedido.</p>
+            <img src={paymentMethodsImage} alt="Tarjetas, PSE, billeteras digitales y otros medios de pago disponibles" loading="lazy" decoding="async" />
+            <span className="home-value-card__footnote">También puedes pagar contra entrega.</span>
+          </article>
+          </div>
         </div>
       </section>
 
-      <section className="bg-[#0b1220] py-5 sm:py-6 md:py-7">
-        <div className="mx-auto max-w-xl px-3 text-center sm:px-4">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-200 sm:text-xs">Mantente al día</p>
-          <h2 className="font-display text-2xl leading-[1.05] text-white sm:text-3xl">Recibe novedades</h2>
-          <p className="mt-2 text-xs text-blue-200 sm:text-sm">Novedades de UrbanSport Store.</p>
-          <form onSubmit={handleNewsletterSubmit} className="mx-auto mt-4 flex max-w-sm flex-col gap-2 sm:flex-row" aria-live="polite">
+      <section className="home-newsletter" aria-labelledby="home-newsletter-title">
+        <div className="home-shell home-newsletter__inner">
+          <div className="home-newsletter__copy">
+            <p className="home-section-kicker">Mantente al día</p>
+            <h2 className="home-section-heading" id="home-newsletter-title" data-outline="NOVEDADES" aria-label="Recibe novedades">Recibe novedades</h2>
+            <p>Nuevos lanzamientos, tendencias y ofertas de UrbanSport Store.</p>
+          </div>
+          <div className="home-newsletter__form-area">
+          <form onSubmit={handleNewsletterSubmit} className="home-newsletter__form" aria-live="polite">
             <label htmlFor="newsletter-email" className="sr-only">Correo electrónico</label>
             <input
               id="newsletter-email"
@@ -1444,17 +1589,17 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
               value={newsletterEmail}
               onChange={(event) => setNewsletterEmail(event.target.value)}
               placeholder="tu@email.com"
-              className="flex-1 rounded-xl bg-white px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:bg-slate-200"
+              className="home-newsletter__input"
             />
             <button
               type="submit"
               disabled={newsletterLoading || !newsletterAvailable || !newsletterConsent}
-              className="w-full whitespace-nowrap rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:outline-[#1e3a8a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+              className="home-newsletter__submit"
             >
               {newsletterLoading ? "Enviando…" : "Suscribirme"}
             </button>
           </form>
-          <label className="mx-auto mt-3 flex max-w-sm items-start gap-2 text-left text-xs text-blue-100">
+          <label className="home-newsletter__consent">
             <input
               type="checkbox"
               checked={newsletterConsent}
@@ -1476,20 +1621,27 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
               {newsletterMessage}
             </p>
           )}
+          </div>
         </div>
       </section>
 
     </main>
-      <footer className="bg-[#0b1220] pb-6 pt-10 text-slate-300 sm:pb-8 sm:pt-14">
-        <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6">
-          <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
-            <div>
-              <div className="mb-3 flex items-center gap-2 sm:mb-4">
-                <span className="font-extrabold text-white text-xs sm:text-sm">Urban<span className="text-[#f59e0b]">Sport</span></span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">Moda deportiva y accesorios para entrenar, moverte y vestir con estilo.</p>
+      <footer className="home-footer">
+        <div className="home-shell home-footer__inner">
+          <div className="home-footer__layout">
+            <div className="home-footer__brand">
+              <a href="/" onClick={(event) => { event.preventDefault(); onNavigate("home"); }} aria-label="Urban Sport Store, inicio">
+                <span className="brand-lockup">
+                  <span className="brand-wordmark"><span className="brand-urban">Urban</span><span className="brand-sport">Sport</span></span>
+                  <span className="brand-sub">Store</span>
+                </span>
+              </a>
+              <p>Moda deportiva para entrenar, moverte y vestir con estilo.</p>
+              <a className="home-footer__social" href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra." target="_blank" rel="noreferrer">
+                WhatsApp <ArrowRight size={15} aria-hidden="true" />
+              </a>
             </div>
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="home-footer__links">
               <div>
                 <p className="mb-3 text-xs font-bold uppercase tracking-widest text-white">Comprar</p>
                 <ul className="space-y-2">
@@ -4881,11 +5033,11 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
 
                   <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 bg-white px-4 py-4 text-center hover:border-blue-500 hover:bg-blue-50/40">
                     <span className="text-sm font-semibold text-slate-700">Seleccionar imágenes</span>
-                    <span className="text-xs text-slate-500">JPG, PNG o WebP · máximo 5 MB cada una</span>
+                    <span className="text-xs text-slate-500">JPG, PNG, WebP o AVIF · máximo 5 MB cada una</span>
                     <input
                       type="file"
                       aria-label="Seleccionar imágenes del producto"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
                       multiple
                       onChange={handleProductImageFilesChange}
                       disabled={isSubmitting || productImageSelections.length >= MAX_PRODUCT_TOTAL_IMAGES}
@@ -5317,10 +5469,10 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
   };
 
   const validateImageFile = (file: File) => {
-    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
     const maxSizeBytes = 5 * 1024 * 1024;
 
-    if (!supportedTypes.includes(file.type)) return 'Formato no válido. Usa JPG, PNG o WebP.';
+    if (!supportedTypes.includes(file.type)) return 'Formato no válido. Usa JPG, PNG, WebP o AVIF.';
     if (file.size === 0) return 'El archivo está vacío.';
     if (file.size > maxSizeBytes) return 'El archivo excede el límite de 5 MB.';
     return null;
@@ -6339,7 +6491,6 @@ export default function App() {
             content={homeContent}
             products={products}
             categories={categoryOptions}
-            selectedCategory={filterCategory}
             featuredProducts={homePreviewProducts}
             newArrivalsProducts={homeNewArrivals}
             saleProducts={homeSaleProducts}
