@@ -74,7 +74,7 @@ import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainP
 import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
 
 const CATEGORY_CARD_IMAGES = {
-  men: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-hombre.png",
+  men: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-hombre.jpg",
   women: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-mujer.png",
   running: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/running.jpg",
   urban: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/urbano.jpg",
@@ -1429,13 +1429,13 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
                 aria-label={`Ver colección ${category.title}`}
               >
                 <img src={category.image} alt="" loading="lazy" decoding="async" />
-                {category.number !== "01" && <span className="home-category-card__shade" aria-hidden="true" />}
-                {category.number !== "01" && <span className="home-category-card__number">{category.number} / 04</span>}
-                {category.number !== "01" && <span className="home-category-card__copy">
+                <span className="home-category-card__shade" aria-hidden="true" />
+                <span className="home-category-card__number">{category.number} / 04</span>
+                <span className="home-category-card__copy">
                   <span className="home-category-card__detail">{category.detail}</span>
                   <span className="home-category-card__title">{category.title}</span>
                   <span className="home-category-card__action">Explorar <ArrowRight size={16} aria-hidden="true" /></span>
-                </span>}
+                </span>
               </button>
             ))}
           </div>
