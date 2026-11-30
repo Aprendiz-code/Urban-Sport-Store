@@ -1568,7 +1568,6 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
             <p className="home-value-card__eyebrow">Opciones para ti</p>
             <h3>Métodos de pago</h3>
             <p>Elige entre medios electrónicos y pago contra entrega según disponibilidad para tu pedido.</p>
-            <img src={paymentMethodsImage} alt="Tarjetas, PSE, billeteras digitales y otros medios de pago disponibles" loading="lazy" decoding="async" />
             <span className="home-value-card__footnote">También puedes pagar contra entrega.</span>
           </article>
           </div>
