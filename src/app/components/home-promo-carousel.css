@@ -62,7 +62,7 @@
   position: absolute;
   inset: 0;
   content: "";
-  background: linear-gradient(90deg, #0b1220 0%, rgba(11, 18, 32, 0.48) 28%, rgba(11, 18, 32, 0.05) 76%), linear-gradient(0deg, rgba(11, 18, 32, 0.36), transparent 55%);
+  background: linear-gradient(90deg, rgba(11, 18, 32, 0.38) 0%, rgba(11, 18, 32, 0.18) 28%, rgba(11, 18, 32, 0.02) 76%), linear-gradient(0deg, rgba(11, 18, 32, 0.16), transparent 55%);
 }
 
 .home-hero__image {
@@ -73,6 +73,7 @@
   object-fit: contain;
   object-position: center;
   background: #0b1220;
+  filter: brightness(1.08) contrast(1.02) saturate(1.04);
 }
 
 .home-hero__slide.is-active .home-hero__image {
