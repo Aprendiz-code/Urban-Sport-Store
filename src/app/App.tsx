@@ -72,10 +72,13 @@ import Toaster from './components/LazyToaster';
 import { toast } from '../lib/lazyToast';
 import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainProduct, ShippingDestination } from '../types/domain';
 import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
-import shoeCategoryFallback from "../../img. categorias/Imagen tarjeta tenis hombre.png";
-import womenCategoryFallback from "../../img. categorias/imagen tarjeta tenis mujer.png";
-import runningCategoryFallback from "../../img. categorias/Imagen tarjet running.jpg";
-import urbanCategoryFallback from "../../img. categorias/Imagen tarjeta urbano.jpg";
+
+const CATEGORY_CARD_IMAGES = {
+  men: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-hombre.png",
+  women: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-mujer.png",
+  running: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/running.jpg",
+  urban: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/urbano.jpg",
+} as const;
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -1292,28 +1295,28 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
       title: "Zapatillas hombre",
       detail: "Rendimiento para todos los días",
       filterCategory: "Tenis Hombre",
-      image: products.find((product) => product.gender === "Hombre" && product.category === "Tenis Hombre")?.image ?? shoeCategoryFallback,
+      image: CATEGORY_CARD_IMAGES.men,
       number: "01",
     },
     {
       title: "Zapatillas mujer",
       detail: "Comodidad que te acompaña",
       filterCategory: "Tenis Mujer",
-      image: products.find((product) => product.gender === "Mujer" && product.category === "Tenis Mujer")?.image ?? womenCategoryFallback,
+      image: CATEGORY_CARD_IMAGES.women,
       number: "02",
     },
     {
       title: "Running",
       detail: "Corre a tu propio ritmo",
       filterCategory: runningCategory,
-      image: products.find((product) => product.subcategory.toLowerCase().includes("running"))?.image ?? runningCategoryFallback,
+      image: CATEGORY_CARD_IMAGES.running,
       number: "03",
     },
     {
       title: "Estilo urbano",
       detail: "Deporte fuera de la cancha",
       filterCategory: "Ropa Hombre",
-      image: products.find((product) => product.category.startsWith("Ropa"))?.image ?? urbanCategoryFallback,
+      image: CATEGORY_CARD_IMAGES.urban,
       number: "04",
     },
   ];
