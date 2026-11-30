@@ -868,6 +868,7 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
   const [searchVal, setSearchVal] = useState("");
   const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeNav, setActiveNav] = useState<string | null>(null);
   const adminPanelMenuLink = getAdminPanelMenuLink(profileRole, isAdmin);
   const suggestTimer = useRef<number | null>(null);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
@@ -915,11 +916,11 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
 
             {currentView === "home" && (
               <nav className="home-header-nav" aria-label="Navegación principal">
-                <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Inicio</button>
-                <button type="button" onClick={() => scrollToHomeSection("home-categories")}>Categorías</button>
-                <button type="button" onClick={() => scrollToHomeSection("home-featured")}>Destacados</button>
-                <button type="button" onClick={() => scrollToHomeSection("shipping-policy")}>Envíos</button>
-                <button type="button" onClick={() => onNavigate("contact")}>Contacto</button>
+                <button type="button" className={activeNav === "inicio" ? "is-active" : ""} onClick={() => { setActiveNav("inicio"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Inicio</button>
+                <button type="button" className={activeNav === "categorias" ? "is-active" : ""} onClick={() => { setActiveNav("categorias"); scrollToHomeSection("home-categories"); }}>Categorías</button>
+                <button type="button" className={activeNav === "destacados" ? "is-active" : ""} onClick={() => { setActiveNav("destacados"); scrollToHomeSection("home-featured"); }}>Destacados</button>
+                <button type="button" className={activeNav === "envios" ? "is-active" : ""} onClick={() => { setActiveNav("envios"); scrollToHomeSection("shipping-policy"); }}>Envíos</button>
+                <button type="button" className={activeNav === "contacto" ? "is-active" : ""} onClick={() => { setActiveNav("contacto"); onNavigate("contact"); }}>Contacto</button>
               </nav>
             )}
 
@@ -1056,11 +1057,11 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
 
           {currentView === "home" && (
             <nav className="home-mobile-nav" aria-label="Navegación principal">
-              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Inicio</button>
-              <button type="button" onClick={() => scrollToHomeSection("home-categories")}>Categorías</button>
-              <button type="button" onClick={() => scrollToHomeSection("home-featured")}>Destacados</button>
-              <button type="button" onClick={() => scrollToHomeSection("shipping-policy")}>Envíos</button>
-              <button type="button" onClick={() => onNavigate("contact")}>Contacto</button>
+              <button type="button" className={activeNav === "inicio" ? "is-active" : ""} onClick={() => { setActiveNav("inicio"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Inicio</button>
+              <button type="button" className={activeNav === "categorias" ? "is-active" : ""} onClick={() => { setActiveNav("categorias"); scrollToHomeSection("home-categories"); }}>Categorías</button>
+              <button type="button" className={activeNav === "destacados" ? "is-active" : ""} onClick={() => { setActiveNav("destacados"); scrollToHomeSection("home-featured"); }}>Destacados</button>
+              <button type="button" className={activeNav === "envios" ? "is-active" : ""} onClick={() => { setActiveNav("envios"); scrollToHomeSection("shipping-policy"); }}>Envíos</button>
+              <button type="button" className={activeNav === "contacto" ? "is-active" : ""} onClick={() => { setActiveNav("contacto"); onNavigate("contact"); }}>Contacto</button>
             </nav>
           )}
 
