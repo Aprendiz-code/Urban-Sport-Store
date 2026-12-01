@@ -7,7 +7,7 @@ import {
   Truck, ChevronLeft, ChevronUp, ChevronDown, Heart, ArrowRight, Filter,
   BarChart2, Home, Settings, Tag, Layers, Edit,
   RefreshCw, Award, Grid3X3, ThumbsUp, DollarSign, LoaderCircle,
-  Menu, PanelLeftClose, PanelLeftOpen, MoreHorizontal
+  Menu, PanelLeftClose, PanelLeftOpen, MoreHorizontal, Instagram, MessageCircle, Phone
 } from "lucide-react";
 import "./admin-panel.css";
 import "./components/home-page.css";
@@ -1642,9 +1642,17 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
                 </span>
               </a>
               <p>Moda deportiva para entrenar, moverte y vestir con estilo.</p>
-              <a className="home-footer__social" href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra." target="_blank" rel="noreferrer">
-                WhatsApp <ArrowRight size={15} aria-hidden="true" />
-              </a>
+              <div className="home-footer__socials" aria-label="Redes sociales">
+                <a className="home-footer__social" href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra." target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp" title="WhatsApp">
+                  <span className="home-footer__whatsapp-icon" aria-hidden="true">
+                    <MessageCircle size={27} strokeWidth={2} />
+                    <Phone size={12} strokeWidth={2.5} />
+                  </span>
+                </a>
+                <a className="home-footer__social" href="https://www.instagram.com/urbansportstore2026/" target="_blank" rel="noreferrer" aria-label="Visitar Instagram de Urban Sport Store" title="Instagram">
+                  <Instagram size={25} strokeWidth={2} aria-hidden="true" />
+                </a>
+              </div>
             </div>
             <div className="home-footer__links">
               <div>
