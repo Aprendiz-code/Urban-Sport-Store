@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import type { User } from '@supabase/supabase-js';
 import {
   ShoppingCart, Search, X, Star, ChevronRight, Package, Archive,
@@ -3669,6 +3669,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
   const selectedCategoryOption = useMemo(() => categories.find((option) => option.id === productForm.categoryId || option.name === productForm.category), [categories, productForm.category, productForm.categoryId]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productImageSelections, setProductImageSelections] = useState<AdminProductImageSelection[]>([]);
+  const [isProductImageDragActive, setIsProductImageDragActive] = useState(false);
   const [primaryImageSelectionId, setPrimaryImageSelectionId] = useState<string | null>(null);
   const [imageUploadProgress, setImageUploadProgress] = useState<{ completed: number; total: number } | null>(null);
   const objectUrlsRef = useRef(new Set<string>());
@@ -4116,6 +4117,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
     productImageSelections.forEach((entry) => releaseImagePreview(entry.previewUrl));
     setNewProductSize('');
     setProductImageSelections([]);
+    setIsProductImageDragActive(false);
     setPrimaryImageSelectionId(null);
     setImageUploadProgress(null);
     setFormErrors({});
@@ -5081,8 +5083,20 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
                     )}
                   </div>
 
-                  <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 bg-white px-4 py-4 text-center hover:border-blue-500 hover:bg-blue-50/40">
-                    <span className="text-sm font-semibold text-slate-700">Seleccionar imágenes</span>
+                  <label
+                    className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-4 text-center transition-colors ${isProductImageDragActive ? 'border-blue-600 bg-blue-50' : 'border-slate-300 bg-white hover:border-blue-500 hover:bg-blue-50/40'}`}
+                    onDragEnter={(event) => { event.preventDefault(); if (!isSubmitting) setIsProductImageDragActive(true); }}
+                    onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = isSubmitting ? 'none' : 'copy'; }}
+                    onDragLeave={(event) => {
+                      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsProductImageDragActive(false);
+                    }}
+                    onDrop={(event: DragEvent<HTMLLabelElement>) => {
+                      event.preventDefault();
+                      setIsProductImageDragActive(false);
+                      if (!isSubmitting) addProductImageFiles(Array.from(event.dataTransfer.files));
+                    }}
+                  >
+                    <span className="text-sm font-semibold text-slate-700">{isProductImageDragActive ? 'Suelta las imágenes aquí' : 'Arrastra o selecciona imágenes'}</span>
                     <span className="text-xs text-slate-500">JPG, PNG, WebP o AVIF · máximo 5 MB cada una</span>
                     <input
                       type="file"
@@ -5528,10 +5542,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
     return null;
   };
 
-  const handleProductImageFilesChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files ?? []);
-    input.value = '';
+  const addProductImageFiles = (files: readonly File[]) => {
     if (!files.length) return;
 
     let remainingSlots = MAX_PRODUCT_TOTAL_IMAGES - productImageSelections.length;
@@ -5559,6 +5570,13 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
     setFormErrors((previous) => ({ ...previous, image: '', gallery: '' }));
     setProductSaveError(null);
     setIsProductFormDirty(true);
+  };
+
+  const handleProductImageFilesChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    addProductImageFiles(files);
   };
 
   const removeProductImage = (imageId: string) => {
