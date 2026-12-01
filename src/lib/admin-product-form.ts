@@ -62,6 +62,7 @@ export function validateProductForm(form: {
   pendingImageCount?: number;
   sizes?: readonly string[];
   specifications?: readonly ProductSpecification[];
+  colors?: readonly { name?: string; hex?: string }[];
 }): Record<string, string> {
   const errors: Record<string, string> = {};
 
@@ -75,6 +76,11 @@ export function validateProductForm(form: {
 
   if (!String(form.sku ?? '').trim()) {
     errors.sku = 'El SKU es requerido';
+  }
+
+  const primaryColor = form.colors?.[0];
+  if (primaryColor?.name && !/^#[0-9A-Fa-f]{6}$/.test(primaryColor.hex ?? '')) {
+    errors.color = 'El color debe usar un hexadecimal válido, por ejemplo #000000.';
   }
 
   const price = Number(form.price ?? 0);

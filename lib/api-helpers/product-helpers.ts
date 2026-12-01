@@ -23,6 +23,12 @@ const ALLOWED_PRODUCT_COLUMNS = new Set([
   'shipping_height_cm',
   'shipping_declared_value_cop',
   'shipping_units_per_guide',
+  'color_name',
+  'color_hex',
+  'color_hex2',
+  'model_id',
+  'model_sort_order',
+  'is_default_color',
 ]);
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const MAX_PRODUCT_GALLERY_IMAGES = 10;
@@ -65,8 +71,8 @@ function parsePermanentImageUrl(value: unknown, fieldName: string): string | und
   throw new ApiError(400, `${fieldName} debe ser una URL HTTP o HTTPS permanente.`);
 }
 
-function createProductSlug(name: string, sku: string | undefined): string {
-  const base = `${name}-${sku ?? ''}`
+function createProductSlug(name: string, sku: string | undefined, colorName: string | undefined): string {
+  const base = `${name}-${sku ?? ''}-${colorName ?? ''}`
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -125,13 +131,22 @@ function normalizeProductSpecifications(value: unknown): Array<{ name: string; v
 function setProductFields(payload: Record<string, unknown>, body: any) {
   const name = parseString(body.name);
   const sku = parseString(body.sku);
+  const colorName = parseString(body.color_name);
   const slug = parseString(body.slug);
-  if (slug || name) payload.slug = slug ?? createProductSlug(name as string, sku);
+  if (slug || name) payload.slug = slug ?? createProductSlug(name as string, sku, colorName);
   if (name) payload.name = name;
-  for (const column of ['brand', 'sku'] as const) {
+  for (const column of ['brand', 'sku', 'color_name'] as const) {
     const value = parseString(body[column]);
     if (value) payload[column] = value;
   }
+  for (const [column, pattern] of [['color_hex', /^#[0-9A-Fa-f]{6}$/], ['color_hex2', /^#[0-9A-Fa-f]{6}$/]] as const) {
+    if (body[column] === undefined) continue;
+    const value = parseString(body[column]);
+    if (value && !pattern.test(value)) throw new ApiError(400, `El campo ${column} debe ser un color hexadecimal de 6 dígitos.`);
+    payload[column] = value ?? null;
+  }
+  if (typeof body.model_sort_order === 'number') payload.model_sort_order = body.model_sort_order;
+  if (typeof body.is_default_color === 'boolean') payload.is_default_color = body.is_default_color;
   if (body.description !== undefined) {
     if (typeof body.description !== 'string') throw new ApiError(400, 'La descripción debe ser texto.');
     payload.description = body.description.trim();

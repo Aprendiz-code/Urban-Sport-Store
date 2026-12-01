@@ -71,6 +71,21 @@ describe('admin product API payload', () => {
     expect(buildAdminProductPayload({ ...product, slug: undefined }).slug).toBe('tenis-rapidos-test-7');
   });
 
+  it('includes the primary color in the slug and payload for a different color variant', () => {
+    const payload = buildAdminProductPayload({
+      ...product,
+      slug: undefined,
+      colors: [{ name: 'Rojo', hex: '#FF0000' }],
+    }, true);
+
+    expect(payload.slug).toBe('tenis-rapidos-test-7-rojo');
+    expect(payload).toMatchObject({
+      sku: 'TEST-7',
+      color_name: 'Rojo',
+      color_hex: '#FF0000',
+    });
+  });
+
   it('omits untouched optional fields from partial updates but keeps explicit clears', () => {
     const untouched = buildAdminProductPayload({ name: product.name, sku: product.sku });
     expect(untouched).not.toHaveProperty('description');

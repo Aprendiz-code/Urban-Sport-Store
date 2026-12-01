@@ -3,7 +3,9 @@ import type { Product } from '../types/domain';
 export function buildAdminProductPayload(product: Partial<Product>, isCreating = false): Record<string, unknown> {
   const name = product.name ?? '';
   const sku = product.sku ?? '';
-  const generatedSlug = `${name}-${sku}`
+  const primaryColor = product.colors?.[0];
+  const colorName = primaryColor?.name?.trim() ?? '';
+  const generatedSlug = `${name}-${sku}-${colorName}`
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -31,6 +33,8 @@ export function buildAdminProductPayload(product: Partial<Product>, isCreating =
     compare_at_price: product.originalPrice ?? undefined,
     stock: Number(product.stock ?? 0),
     sku,
+    color_name: primaryColor?.name?.trim() || undefined,
+    color_hex: primaryColor?.hex?.trim() || undefined,
     category_id: product.categoryId ?? undefined,
     ...(includeCatalogSection ? { catalog_section: product.catalogSection || undefined } : {}),
     ...(includeDescription ? { description: product.description ?? '' } : {}),

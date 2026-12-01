@@ -270,6 +270,9 @@ const mapProductRecordToAppProduct = (record: ProductRecord, categories: readonl
     stock: record.stock ?? 0,
     sku: record.sku ?? record.id,
     description: record.description ?? "",
+    colors: record.color_name
+      ? [{ name: record.color_name, hex: record.color_hex ?? "#000000" }]
+      : (record.colors ?? []),
     colors: record.colors ?? [],
     sizes: record.sizes ?? [],
     specifications: record.specifications ?? [],
@@ -306,6 +309,8 @@ const mapAppProductToProductRecord = (product: Partial<Product> & { id?: string 
   subcategory: product.subcategory ?? "",
   stock: Number(product.stock ?? 0),
   sku: product.sku ?? "",
+  color_name: product.colors?.[0]?.name ?? null,
+  color_hex: product.colors?.[0]?.hex ?? null,
   description: product.description ?? "",
   colors: product.colors ?? [],
   sizes: product.sizes ?? [],
@@ -4284,6 +4289,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
       colors: productForm.colors.map((color) => ({ name: color.name, hex: color.hex })),
       sizes: normalizedSizes,
       specifications: normalizedSpecifications,
+      colors: productForm.colors.map((color) => ({ name: color.name, hex: color.hex })),
       shippingWeightGrams: productForm.shippingWeightGrams,
       shippingLengthCm: productForm.shippingLengthCm,
       shippingWidthCm: productForm.shippingWidthCm,
@@ -4313,6 +4319,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
       pendingImageCount: productImageSelections.filter((entry) => Boolean(entry.file)).length,
       sizes: normalizedSizes,
       specifications: normalizedSpecifications,
+      colors: productForm.colors,
     });
 
     if (productImageSelections.length > MAX_PRODUCT_TOTAL_IMAGES) {
@@ -4888,6 +4895,36 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
                       className={`w-full px-4 py-3 rounded-xl border-2 transition-colors ${formErrors.sku ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300 focus:border-slate-500'} focus:outline-none`}
                     />
                     {formErrors.sku && <p id="admin-product-sku-error" role="alert" className="text-xs text-red-600 mt-1">{formErrors.sku}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="admin-product-color" className="text-xs font-bold text-slate-600 uppercase block mb-2">Color de la variante</label>
+                    <div className="grid grid-cols-[1fr_44px] gap-2">
+                      <input
+                        id="admin-product-color"
+                        value={productForm.colors?.[0]?.name ?? ''}
+                        onChange={(event) => {
+                          const name = event.target.value;
+                          updateField('colors', name.trim() ? [{ name, hex: productForm.colors?.[0]?.hex ?? '#000000' }] : []);
+                          setFormErrors((prev) => ({ ...prev, color: '' }));
+                          setIsProductFormDirty(true);
+                        }}
+                        placeholder="Ej: Rojo, Azul, Negro"
+                        className="min-w-0 w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 focus:border-slate-500 focus:outline-none transition-colors"
+                      />
+                      <input
+                        type="color"
+                        aria-label="Código de color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(productForm.colors?.[0]?.hex ?? '') ? productForm.colors[0].hex : '#000000'}
+                        onChange={(event) => {
+                          const hex = event.target.value.toUpperCase();
+                          updateField('colors', [{ name: productForm.colors?.[0]?.name ?? 'Color', hex }]);
+                          setFormErrors((prev) => ({ ...prev, color: '' }));
+                          setIsProductFormDirty(true);
+                        }}
+                        className="h-[50px] w-full cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-1"
+                      />
+                    </div>
+                    {formErrors.color && <p role="alert" className="text-xs text-red-600 mt-1">{formErrors.color}</p>}
                   </div>
                   <div>
                     <label htmlFor="admin-product-catalog-section" className="text-xs font-bold text-slate-600 uppercase block mb-2">Sección del catálogo *</label>

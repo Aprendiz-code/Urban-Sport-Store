@@ -21,6 +21,12 @@ export interface ProductRecord {
   subcategory?: string | null;
   stock?: number | null;
   sku?: string | null;
+  color_name?: string | null;
+  color_hex?: string | null;
+  color_hex2?: string | null;
+  model_id?: string | null;
+  model_sort_order?: number | null;
+  is_default_color?: boolean | null;
   description?: string | null;
   colors?: Array<{ name: string; hex: string }> | null;
   sizes?: string[] | null;
@@ -51,7 +57,7 @@ export function resolveStorageBucket(configuredBucket?: string): string {
 }
 
 export const STORAGE_BUCKET = resolveStorageBucket(import.meta.env.VITE_SUPABASE_STORAGE_BUCKET);
-const SUPPORTED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+const SUPPORTED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
 
 const getFileExtension = (file: File) => {
   const fileName = file.name.toLowerCase();
@@ -63,6 +69,7 @@ const getFileExtension = (file: File) => {
   if (file.type === 'image/jpeg') return 'jpg';
   if (file.type === 'image/png') return 'png';
   if (file.type === 'image/webp') return 'webp';
+  if (file.type === 'image/avif') return 'avif';
 
   return 'png';
 };

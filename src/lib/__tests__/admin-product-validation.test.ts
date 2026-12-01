@@ -40,6 +40,32 @@ describe('admin product validation', () => {
     });
   });
 
+  it('accepts the same reference with a valid color variant', () => {
+    expect(validateProductForm({
+      name: 'Zapatilla Test',
+      brand: 'Marca Test',
+      sku: 'SKU-1',
+      price: 120000,
+      stock: 10,
+      categoryId: '123e4567-e89b-12d3-a456-426614174000',
+      catalogSection: 'Tenis Hombre',
+      image: 'https://example.test/image.jpg',
+      colors: [{ name: 'Rojo', hex: '#FF0000' }],
+    })).toEqual({});
+
+    expect(validateProductForm({
+      name: 'Zapatilla Test',
+      brand: 'Marca Test',
+      sku: 'SKU-1',
+      price: 120000,
+      stock: 10,
+      categoryId: '123e4567-e89b-12d3-a456-426614174000',
+      catalogSection: 'Tenis Hombre',
+      image: 'https://example.test/image.jpg',
+      colors: [{ name: 'Rojo', hex: 'rojo' }],
+    })).toHaveProperty('color');
+  });
+
   it('accepts zero price and rejects negative price, fractional stock, and oversized galleries', () => {
     const validProduct = {
       name: 'Zapatilla Test',
