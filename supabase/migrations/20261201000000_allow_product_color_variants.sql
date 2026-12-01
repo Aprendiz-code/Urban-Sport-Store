@@ -2,7 +2,9 @@ BEGIN;
 
 -- Allow the same commercial SKU and model name to exist for multiple colors.
 DROP INDEX IF EXISTS public.products_sku_key;
+DROP INDEX IF EXISTS public.products_slug_key;
 CREATE INDEX IF NOT EXISTS products_sku_idx ON public.products (sku);
+CREATE INDEX IF NOT EXISTS idx_products_slug ON public.products (slug);
 
 ALTER TABLE public.products
   ADD COLUMN IF NOT EXISTS color_name text,

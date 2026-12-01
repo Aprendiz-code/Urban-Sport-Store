@@ -196,6 +196,19 @@ describe('admin product create endpoint', () => {
     expect(apiMocks.auditInsert).not.toHaveBeenCalled();
   });
 
+  it('allows repeated product names, SKUs, and slugs for exact color variants', async () => {
+    apiMocks.single.mockResolvedValueOnce({
+      data: { ...createBody(), id: 'duplicate-product-1', slug: 'producto-de-prueba-local-test-local-1' },
+      error: null,
+    });
+    const response = createResponse();
+
+    await handler(createRequest(createBody()), response);
+
+    expect(response.statusCode).toBe(201);
+    expect(apiMocks.insert).toHaveBeenCalledOnce();
+  });
+
   it('maps an existing SKU constraint to HTTP 409', async () => {
     apiMocks.single.mockResolvedValueOnce({
       data: null,
