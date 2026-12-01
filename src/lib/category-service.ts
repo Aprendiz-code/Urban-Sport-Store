@@ -9,6 +9,47 @@ export interface CategoryOption {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function normalizeCatalogText(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ');
+}
+
+export function productMatchesCatalogSection(
+  product: {
+    category?: string | null;
+    catalogSection?: string | null;
+    gender?: string | null;
+    subcategory?: string | null;
+  },
+  section: string,
+): boolean {
+  const normalizedSection = normalizeCatalogText(section);
+  const normalizedValues = [
+    product.category,
+    product.catalogSection,
+    product.gender,
+    product.subcategory,
+  ].map(normalizeCatalogText);
+
+  if (normalizedValues.includes(normalizedSection)) return true;
+
+  if (normalizedSection === 'tenis mujer') {
+    return normalizedValues.some((value) =>
+      value === 'mujer'
+      || value.includes('tenis mujer')
+      || value.includes('zapatillas mujer')
+      || value.includes('calzado mujer')
+      || value.includes('female')
+      || value.includes('women'));
+  }
+
+  return false;
+}
+
 export function resolveProductCategoryName(
   categoryId: string | null | undefined,
   fallbackCategory: string | null | undefined,

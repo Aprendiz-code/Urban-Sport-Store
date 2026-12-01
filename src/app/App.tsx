@@ -17,7 +17,7 @@ import AdminShippingRates from "./components/AdminShippingRates";
 import { STORE_CONFIG } from "./store-config";
 
 import { subscribeToNewsletter } from "../lib/newsletter";
-import { fetchPublicCategories, resolveProductCategoryName, type CategoryOption } from "../lib/category-service";
+import { fetchPublicCategories, normalizeCatalogText, productMatchesCatalogSection, resolveProductCategoryName, type CategoryOption } from "../lib/category-service";
 // promoRibbon moved to src/assets/cinta-10.png
 import type { ProductRecord } from "../lib/supabase-store";
 import { createProductViaAdminApi, updateProductViaAdminApi } from "../lib/admin-product-fallback";
@@ -265,7 +265,8 @@ const mapProductRecordToAppProduct = (record: ProductRecord, categories: readonl
     images: productImages.gallery,
     category: resolveProductCategoryName(record.category_id, record.category, categories),
     categoryId: record.category_id ?? undefined,
-    catalogSection: record.catalog_section ?? undefined,
+    catalogSection: record.catalog_section
+      ?? (normalizeCatalogText(record.category ?? '') === 'tenis mujer' ? 'Tenis Mujer' : undefined),
     subcategory: record.subcategory ?? "",
     stock: record.stock ?? 0,
     sku: record.sku ?? record.id,
@@ -1767,7 +1768,7 @@ function CatalogPage({ filterCategory, selectedBrand, setSelectedBrand, sortBy, 
   const availableCategories = [...new Set([...categories.map((category) => category.name), ...getProductCategories(products), ...products.map((product) => product.catalogSection).filter((section): section is string => Boolean(section))])];
   const filtered = useMemo(() => {
     let list = products;
-    if (selectedCat) list = list.filter((p) => p.category === selectedCat || p.catalogSection === selectedCat);
+    if (selectedCat) list = list.filter((p) => productMatchesCatalogSection(p, selectedCat));
     if (selectedBrand) list = list.filter((p) => p.brand === selectedBrand);
     if (sortBy === "precio-asc") list = [...list].sort((a, b) => a.price - b.price);
     if (sortBy === "precio-desc") list = [...list].sort((a, b) => b.price - a.price);
