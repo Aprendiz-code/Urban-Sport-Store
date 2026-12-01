@@ -263,7 +263,7 @@ export async function createWompiPaymentSession(orderId: string): Promise<{ chec
 export type WompiPaymentReturnResult = {
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled';
   orderStatus: string;
-  reconciliation: 'applied' | 'duplicate' | 'stale' | 'review_required';
+  reconciliation: 'applied' | 'duplicate' | 'stale' | 'review_required' | 'expired';
 };
 
 export async function verifyWompiPaymentReturn(
@@ -289,7 +289,7 @@ export async function verifyWompiPaymentReturn(
     'pending_payment', 'pending', 'confirmed', 'processing', 'shipped',
     'delivered', 'cancelled', 'refunded', 'paid', 'payment_review',
   ];
-  const reconciliationStatuses = ['applied', 'duplicate', 'stale', 'review_required'];
+  const reconciliationStatuses = ['applied', 'duplicate', 'stale', 'review_required', 'expired'];
   if (!paymentStatuses.includes(String(value.status))
     || !orderStatuses.includes(String(value.orderStatus))
     || !reconciliationStatuses.includes(String(value.reconciliation))) {

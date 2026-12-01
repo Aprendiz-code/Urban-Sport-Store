@@ -579,6 +579,7 @@ const wompiTransactionStatuses: Record<string, string> = {
   VOIDED: 'voided',
   ERROR: 'error',
   PENDING: 'pending',
+  EXPIRED: 'expired',
 };
 const MAX_RETURN_BODY_BYTES = 4096;
 const MAX_RETURN_TRANSACTION_BYTES = 65_536;
@@ -721,6 +722,43 @@ export async function handleWompiPaymentReturn(req: any, res: any) {
     && /^[A-Za-z0-9_-]{1,120}$/.test(transaction.reference)
     ? transaction.reference
     : null;
+  if (providerStatus === 'EXPIRED') {
+    const expiration = await retryIdempotentRpc(() => supabaseAdmin.rpc(
+      'expire_wompi_payment_session',
+      {
+        p_attempt_id: null,
+        p_provider_session_id: paymentLinkId,
+        p_order_id: orderId,
+        p_reason: 'transaction_expired',
+      },
+    ));
+    if (expiration.error) {
+      return jsonError(res, 503, 'No fue posible cerrar la sesión vencida. Intenta nuevamente.');
+    }
+    const expirationStatus = typeof expiration.data === 'object' && expiration.data && 'status' in expiration.data
+      ? String((expiration.data as { status: unknown }).status)
+      : null;
+    if (!['applied', 'duplicate'].includes(expirationStatus ?? '')) {
+      return jsonError(res, 409, 'La sesión vencida no pudo cerrarse de forma segura.');
+    }
+    const { data: expiredOrder, error: expiredOrderError } = await userClient
+      .from('orders')
+      .select('id,status,payment_status')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (expiredOrderError || !expiredOrder) {
+      return jsonError(res, 503, 'No fue posible consultar el estado vencido del pago.');
+    }
+    return jsonResponse(res, {
+      ok: true,
+      data: {
+        status: expiredOrder.payment_status,
+        orderStatus: expiredOrder.status,
+        reconciliation: 'expired',
+      },
+    });
+  }
+
   let reconciliationCall;
   try {
     reconciliationCall = await retryIdempotentRpc(() => supabaseAdmin.rpc(
@@ -755,7 +793,7 @@ export async function handleWompiPaymentReturn(req: any, res: any) {
   const reconciliationStatus = reconciliation && typeof reconciliation === 'object'
     ? (reconciliation as { status?: unknown }).status
     : null;
-  if (!['applied', 'duplicate', 'stale', 'review_required'].includes(String(reconciliationStatus))) {
+  if (!['applied', 'duplicate', 'stale', 'review_required', 'expired'].includes(String(reconciliationStatus))) {
     console.warn('wompi_payment_return', { category: 'reconciliation_unmatched', retryable: false });
     return jsonError(res, 409, 'El pago no pudo conciliarse con el pedido.');
   }

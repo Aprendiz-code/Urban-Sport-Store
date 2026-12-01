@@ -5912,7 +5912,7 @@ export default function App() {
   const [paymentReturnAttempt, setPaymentReturnAttempt] = useState(0);
   const [paymentReturnResult, setPaymentReturnResult] = useState<
     | { state: 'idle' | 'loading' | 'login_required' | 'error'; message: string }
-    | { state: 'verified'; paymentStatus: string; orderStatus: string }
+    | { state: 'verified'; paymentStatus: string; orderStatus: string; reconciliation?: string }
   >({ state: 'idle', message: '' });
   const [homeContent, setHomeContent] = useState<HomePageContent>({
     heroTitle: DEFAULT_HERO_TITLE,
@@ -6101,6 +6101,7 @@ export default function App() {
           state: 'verified',
           paymentStatus: result.paymentStatus,
           orderStatus: result.orderStatus,
+          reconciliation: result.reconciliation,
         });
       })
       .catch(() => {
@@ -6564,12 +6565,14 @@ export default function App() {
           <p className="mt-3 text-slate-600" role="status" aria-live="polite">
             {!authReady
               ? 'Verificando tu sesión…'
-              : paymentReturnResult.state === 'verified'
-                ? getPaymentStatusMessage(
-                  paymentReturnResult.paymentStatus,
-                  paymentReturnResult.orderStatus as Order['status'],
-                )
-                : paymentReturnResult.message}
+              : paymentReturnResult.state === 'verified' && paymentReturnResult.reconciliation === 'expired'
+                ? 'La sesión de pago venció. Puedes iniciar un nuevo intento de pago.'
+                : paymentReturnResult.state === 'verified'
+                  ? getPaymentStatusMessage(
+                    paymentReturnResult.paymentStatus,
+                    paymentReturnResult.orderStatus as Order['status'],
+                  )
+                  : paymentReturnResult.message}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             {authReady && paymentReturnResult.state === 'login_required' && (

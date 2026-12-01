@@ -13,6 +13,7 @@ const eventsSecret = 'test_events_secret-only-for-unit-tests';
 const productionEventsSecret = 'prod_events_secret-only-for-unit-tests';
 const orderReference = 'sess_test_reference';
 const paymentLinkId = 'link_test_id';
+const orderId = '22222222-2222-4222-8222-222222222222';
 const fetchMock = vi.fn();
 let officialTransaction: Record<string, unknown> | null = null;
 
@@ -88,10 +89,30 @@ function matchedAttempt(reference: string, transactionId: string | null = null) 
     expected_amount: 120000,
     currency: 'COP',
     transaction_id: transactionId,
+    order_id: orderId,
   };
 }
 
 describe('Wompi transaction webhook', () => {
+  it('expires an official EXPIRED transaction without marking it paid', async () => {
+    const event = signedEvent('EXPIRED');
+    queueOfficialTransaction({ status: 'EXPIRED' });
+    const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+    rpc.mockResolvedValueOnce({ data: matchedAttempt(orderReference), error: null });
+    rpc.mockResolvedValueOnce({ data: { status: 'applied' }, error: null });
+    const res = makeResponse();
+
+    await handler({ method: 'POST', headers: {}, body: event }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('expire_wompi_payment_session', expect.objectContaining({
+      p_provider_session_id: paymentLinkId,
+      p_reason: 'transaction_expired',
+    }));
+    expect(rpc).not.toHaveBeenCalledWith('process_verified_wompi_event_after_requote', expect.anything());
+    expect(JSON.parse(res.body).data.status).toBe('expired');
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv('VERCEL_ENV', 'preview');

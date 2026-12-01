@@ -19,6 +19,7 @@ const providerStatusMap: Record<string, string> = {
   VOIDED: 'voided',
   ERROR: 'error',
   PENDING: 'pending',
+  EXPIRED: 'expired',
 };
 
 export type CorrelationRejectCategory =
@@ -46,6 +47,8 @@ export type CorrelationResult =
       amountInCents: number;
       currency: 'COP';
       providerTransactionReference: string | null;
+      orderId: string;
+      providerSessionId: string;
     }
   | {
       kind: 'rejected';
@@ -61,6 +64,7 @@ type AttemptLookup = {
     expected_amount?: unknown;
     currency?: unknown;
     transaction_id?: unknown;
+    order_id?: unknown;
   } | null;
   error?: unknown;
 };
@@ -401,6 +405,8 @@ export async function correlateWompiTransaction(input: {
     amountInCents: official.amount_in_cents,
     currency: 'COP',
     providerTransactionReference: providerReference,
+    orderId: typeof lookup.data.order_id === 'string' ? lookup.data.order_id : '',
+    providerSessionId: official.payment_link_id,
   };
 }
 
@@ -541,6 +547,29 @@ export default async function handler(req: any, res: any) {
       correlation.category,
       correlation.retryable,
     );
+  }
+
+  if (correlation.officialStatus === 'EXPIRED') {
+    if (!correlation.orderId) {
+      return rejectWebhook(req, res, 503, 'No se pudo correlacionar la expiración.', 'correlation', 'attempt_lookup_unavailable', true);
+    }
+    const expiration = await retryIdempotentRpc(() => supabaseAdmin.rpc('expire_wompi_payment_session', {
+      p_attempt_id: null,
+      p_provider_session_id: correlation.providerSessionId,
+      p_order_id: correlation.orderId,
+      p_reason: 'transaction_expired',
+    }));
+    if (expiration.error) {
+      return rejectWebhook(req, res, 503, 'No se pudo procesar la expiración.', 'processing', 'payment_event_processing_failed', true);
+    }
+    const expirationStatus = typeof expiration.data === 'object' && expiration.data && 'status' in expiration.data
+      ? String((expiration.data as { status: unknown }).status)
+      : null;
+    if (!['applied', 'duplicate'].includes(expirationStatus ?? '')) {
+      return rejectWebhook(req, res, 409, 'La expiración no pudo aplicarse al intento.', 'processing', 'payment_session_expiration_conflict', false);
+    }
+    logWebhookResult(req, 'processing', 'payment_event_processed', 'expired', 200, false);
+    return jsonResponse(res, { ok: true, data: { status: 'expired' } });
   }
 
   const eventFingerprint = createHash('sha256')
