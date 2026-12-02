@@ -46,19 +46,23 @@ test('product cards open the matching detail and its gallery actions stay indepe
       });
       return;
     }
-    if (pathname.endsWith('/products')) {
+    if (requestUrl.origin === 'http://localhost:5173' && pathname.endsWith('/products')) {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: products }) });
       return;
     }
-    if (pathname.endsWith('/categories')) {
+    if (requestUrl.origin === 'http://localhost:5173' && pathname.endsWith('/categories')) {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: [] }) });
       return;
     }
-    if (pathname.endsWith('/home')) {
+    if (requestUrl.origin === 'http://localhost:5173' && pathname.endsWith('/home')) {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: {} }) });
       return;
     }
-    await route.continue();
+    if (requestUrl.origin === 'http://localhost:5173') {
+      await route.continue();
+      return;
+    }
+    await route.abort();
   });
 
   await page.goto('/');

@@ -88,7 +88,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
     }
 
     const module = await import('./orders/[id].ts');
-    req.query = { ...(req.query ?? {}), id: paymentSessionMatch[1], action: 'payment-session' };
+    req.query = mergeRouteIdQuery(req.query, paymentSessionMatch[1]);
     return module.default(req, res);
   }
 
@@ -129,9 +129,9 @@ const server = http.createServer(async (req, res) => {
 
   try {
     await resolveRoute(req, res);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    jsonError(res, 500, message);
+  } catch {
+    console.error('Unhandled API request error.');
+    jsonError(res, 500, 'Internal server error');
   }
 });
 
