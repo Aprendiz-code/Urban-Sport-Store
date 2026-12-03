@@ -1187,7 +1187,7 @@ function ShippingDestinationFields({
     } else if (!isEditing.current) {
       setMunicipalityQuery('');
     }
-  }, [selectedCode, destinations]);
+  }, [destinationCode, destinations]);
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
