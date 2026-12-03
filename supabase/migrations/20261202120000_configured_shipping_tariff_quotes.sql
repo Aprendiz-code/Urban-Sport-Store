@@ -5,10 +5,17 @@ ALTER TABLE public.shipping_quotes
 
 GRANT INSERT ON TABLE public.shipping_quotes TO service_role;
 
-ALTER FUNCTION public.create_pending_order(uuid, uuid, jsonb)
-  RENAME TO create_pending_order_coordinadora;
+DO $$
+BEGIN
+  IF to_regprocedure('public.create_pending_order(uuid,uuid,jsonb)') IS NOT NULL
+     AND to_regprocedure('public.create_pending_order_coordinadora(uuid,uuid,jsonb)') IS NULL THEN
+    ALTER FUNCTION public.create_pending_order(uuid, uuid, jsonb)
+      RENAME TO create_pending_order_coordinadora;
+  END IF;
+END
+$$;
 
-CREATE FUNCTION public.create_pending_order_tariff(
+CREATE OR REPLACE FUNCTION public.create_pending_order_tariff(
   p_user_id uuid,
   p_idempotency_key uuid,
   p_request jsonb
@@ -290,7 +297,7 @@ BEGIN
 END;
 $function$;
 
-CREATE FUNCTION public.create_pending_order(
+CREATE OR REPLACE FUNCTION public.create_pending_order(
   p_user_id uuid,
   p_idempotency_key uuid,
   p_request jsonb
@@ -327,10 +334,17 @@ REVOKE ALL ON FUNCTION public.create_pending_order(uuid, uuid, jsonb)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.create_pending_order(uuid, uuid, jsonb) TO service_role;
 
-ALTER FUNCTION public.confirm_pending_order_requote(uuid, uuid, uuid, text, jsonb, jsonb, numeric, timestamptz)
-  RENAME TO confirm_pending_order_requote_coordinadora;
+DO $$
+BEGIN
+  IF to_regprocedure('public.confirm_pending_order_requote(uuid,uuid,uuid,text,jsonb,jsonb,numeric,timestamptz)') IS NOT NULL
+     AND to_regprocedure('public.confirm_pending_order_requote_coordinadora(uuid,uuid,uuid,text,jsonb,jsonb,numeric,timestamptz)') IS NULL THEN
+    ALTER FUNCTION public.confirm_pending_order_requote(uuid, uuid, uuid, text, jsonb, jsonb, numeric, timestamptz)
+      RENAME TO confirm_pending_order_requote_coordinadora;
+  END IF;
+END
+$$;
 
-CREATE FUNCTION public.confirm_pending_order_requote_tariff(
+CREATE OR REPLACE FUNCTION public.confirm_pending_order_requote_tariff(
   p_order_id uuid,
   p_user_id uuid,
   p_shipping_quote_id uuid,
@@ -526,7 +540,7 @@ BEGIN
 END;
 $function$;
 
-CREATE FUNCTION public.confirm_pending_order_requote(
+CREATE OR REPLACE FUNCTION public.confirm_pending_order_requote(
   p_order_id uuid,
   p_user_id uuid,
   p_shipping_quote_id uuid,
