@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/api/admin/product-images", "destination": "/api/admin/products?resource=product-image" },
+    { "source": "/api/shipping/estimate", "destination": "/api/shipping/quotes?resource=estimate" },
     { "source": "/api/health", "destination": "/api/products?resource=health" },
     { "source": "/api/orders/:id/cancel", "destination": "/api/orders/:id?action=cancel" },
     { "source": "/api/orders/:id/payment-session", "destination": "/api/orders/:id?action=payment-session" },

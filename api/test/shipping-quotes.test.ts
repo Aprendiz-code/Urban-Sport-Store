@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -107,6 +108,18 @@ beforeEach(() => {
 });
 
 describe('POST /api/shipping/estimate', () => {
+  it('dispatches the public estimate rewrite through the quotes function', async () => {
+    const res = response();
+    await handler({
+      method: 'POST',
+      url: '/api/shipping/quotes?resource=estimate',
+      body: { destinationCode: medellin.code, items: [{ productId, quantity: 4 }] },
+    }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).data.estimate).toMatchObject({ amountCop: 18112, subtotalCop: 120000 });
+  });
+
   it('estimates shipping without a session and uses server product prices', async () => {
     const res = response();
     await estimateHandler({ method: 'POST', body: { destinationCode: medellin.code, items: [{ productId, quantity: 4 }] } }, res);
@@ -140,6 +153,14 @@ describe('POST /api/shipping/estimate', () => {
     }, res);
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).data).toMatchObject({ requiresAdvisor: true, estimate: null });
+  });
+
+  it('rewrites the public estimate route to the shared quotes function', () => {
+    const vercelConfig = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
+    expect(vercelConfig.rewrites).toContainEqual({
+      source: '/api/shipping/estimate',
+      destination: '/api/shipping/quotes?resource=estimate',
+    });
   });
 });
 
