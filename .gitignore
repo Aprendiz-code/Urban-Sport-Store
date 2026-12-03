@@ -77,3 +77,4 @@ supabase-staging/supabase/.snapshots/
 *.pfx
 *.ppk
 scripts/dev-api-runner.js
+/secrets/
