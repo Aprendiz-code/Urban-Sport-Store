@@ -604,7 +604,8 @@ export async function handleWompiPaymentReturn(req: any, res: any) {
   } catch {
     return jsonError(res, 401, 'No autenticado.');
   }
-  const { data: authData, error: authError } = await userClient.auth.getUser(token);
+  if (!supabaseAdmin) return jsonError(res, 503, 'El servicio de autenticación no está disponible.');
+  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
   if (authError || !authData?.user) return jsonError(res, 401, 'No autenticado.');
   const user = { id: authData.user.id };
   const { data: profile, error: profileError } = await userClient
