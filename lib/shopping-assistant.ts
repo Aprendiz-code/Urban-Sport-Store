@@ -128,7 +128,7 @@ export async function fetchAssistantProducts() {
     const variants = Array.isArray(record.product_variants) ? record.product_variants.filter((variant: any) => variant.is_active !== false) : [];
     const sizeList = Array.isArray(record.sizes) ? record.sizes.map(String) : [];
     const variantSizes = variants.map((variant: any) => typeof variant.size === 'string' ? variant.size : '').filter(Boolean);
-    const variantColors = variants.map((variant: any) => typeof variant.color === 'string' ? variant.color : '').filter(Boolean);
+    const variantColors: string[] = variants.map((variant: any): string => typeof variant.color === 'string' ? variant.color : '').filter(Boolean);
     const specifications = Array.isArray(record.specifications)
       ? record.specifications.flatMap((item: any) => item && typeof item.name === 'string' && typeof item.value === 'string'
         ? [{ name: item.name, value: item.value }]
