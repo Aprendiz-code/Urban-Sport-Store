@@ -43,6 +43,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
     '/api/newsletter': () => import('./newsletter.ts'),
     '/api/orders': () => import('./orders.ts'),
     '/api/shipping/destinations': () => import('./shipping/destinations.ts'),
+    '/api/shipping/estimate': () => import('./shipping/estimate.ts'),
     '/api/shipping/quotes': () => import('./shipping/quotes.ts'),
     '/api/shipping/rates': () => import('./shipping/rates.ts'),
     '/api/webhooks/wompi': () => import('./webhooks/wompi.ts'),

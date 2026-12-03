@@ -46,11 +46,13 @@ import {
   confirmPendingOrderRequote,
   createPendingOrder,
   createShippingQuote,
+  estimateShipping,
   createWompiPaymentSession,
   getMyOrder,
   listMyOrders,
   listShippingDestinations,
   verifyWompiPaymentReturn,
+  type ShippingEstimate,
   type ShippingQuote,
   type ShippingQuoteRequest,
 } from '../lib/order-service';
@@ -63,6 +65,7 @@ import {
 } from '../lib/checkout-quote-flow';
 import { getPaymentReturnDestination, isPaymentReturnPath } from '../lib/payment-return';
 import { getPaymentStatusMessage } from '../lib/payment-status-display';
+import { readSavedShippingDestination, saveShippingDestination } from '../lib/shipping-destination-storage';
 import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_TOTAL_IMAGES, normalizeProductSizes, normalizeProductSpecifications, submitAdminProductForm, validateProductForm } from '../lib/admin-product-form';
 import { buildAdminProductPayload } from '../lib/admin-product-payload';
 import { filterAdminProducts, type AdminProductStatusFilter } from '../lib/admin-product-list';
@@ -1078,6 +1081,120 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
   );
 }
 
+function destinationOptionLabel(destination: ShippingDestination): string {
+  return `${destination.municipality} · ${destination.department} (${destination.daneCode ?? destination.code.slice(0, 5)})`;
+}
+
+function normalizeDestinationLabel(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[^a-z0-9]+/gi, ' ').toUpperCase();
+}
+
+function findShippingDestinationForAddress(
+  destinations: ShippingDestination[],
+  city?: string | null,
+  department?: string | null,
+): ShippingDestination | null {
+  if (!city || !department) return null;
+  const normalizedCity = normalizeDestinationLabel(city);
+  const normalizedDepartment = normalizeDestinationLabel(department);
+  if (normalizedCity === 'BOGOTA' || normalizedCity === 'BOGOTA D C') {
+    const bogota = destinations.find((destination) => destination.daneCode === '11001');
+    if (bogota) return bogota;
+  }
+  return destinations.find((destination) => (
+    normalizeDestinationLabel(destination.municipality) === normalizedCity
+    && normalizeDestinationLabel(destination.department) === normalizedDepartment
+  )) ?? null;
+}
+
+function ShippingDestinationFields({
+  destinations,
+  selectedDepartment,
+  destinationCode,
+  idPrefix,
+  onDepartmentChange,
+  onDestinationChange,
+}: {
+  destinations: ShippingDestination[];
+  selectedDepartment: string;
+  destinationCode: string;
+  idPrefix: string;
+  onDepartmentChange: (department: string) => void;
+  onDestinationChange: (code: string) => void;
+}) {
+  const selectedDestination = destinations.find((destination) => destination.code === destinationCode);
+  const [municipalityQuery, setMunicipalityQuery] = useState('');
+  const isEditing = useRef(false);
+  const municipalityListId = `${idPrefix}-municipality-options`;
+  const departmentId = `${idPrefix}-department`;
+  const municipalityId = `${idPrefix}-municipality`;
+  const departments = [...new Set(destinations.map((destination) => destination.department))]
+    .sort((left, right) => left.localeCompare(right, 'es'));
+  const departmentDestinations = destinations.filter((destination) => destination.department === selectedDepartment);
+
+  useEffect(() => {
+    if (selectedDestination) {
+      setMunicipalityQuery(destinationOptionLabel(selectedDestination));
+      isEditing.current = false;
+    } else if (!isEditing.current) {
+      setMunicipalityQuery('');
+    }
+  }, [selectedCode, destinations]);
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label htmlFor={departmentId} className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Departamento</label>
+        <select
+          id={departmentId}
+          value={selectedDepartment}
+          onChange={(event) => {
+            isEditing.current = false;
+            setMunicipalityQuery('');
+            onDepartmentChange(event.target.value);
+          }}
+          className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800"
+        >
+          <option value="">Selecciona departamento</option>
+          {departments.map((department) => <option key={department} value={department}>{department}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor={municipalityId} className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Municipio</label>
+        <input
+          id={municipalityId}
+          type="text"
+          list={municipalityListId}
+          autoComplete="address-level2"
+          value={municipalityQuery}
+          disabled={!selectedDepartment}
+          onChange={(event) => {
+            const value = event.target.value;
+            setMunicipalityQuery(value);
+            const match = departmentDestinations.find((destination) => destinationOptionLabel(destination) === value);
+            if (match) {
+              isEditing.current = false;
+              onDestinationChange(match.code);
+            } else {
+              isEditing.current = true;
+              onDestinationChange('');
+            }
+          }}
+          aria-describedby={`${municipalityId}-hint`}
+          placeholder={selectedDepartment ? 'Escribe para buscar municipio' : 'Selecciona primero el departamento'}
+          className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 disabled:bg-slate-100"
+        />
+        <datalist id={municipalityListId}>
+          {departmentDestinations.map((destination) => (
+            <option key={destination.code} value={destinationOptionLabel(destination)} />
+          ))}
+        </datalist>
+        <p id={`${municipalityId}-hint`} className="mt-1 text-[11px] text-slate-500">Municipios del catálogo DIVIPOLA del DANE.</p>
+      </div>
+    </div>
+  );
+}
+
 function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailableCartItems, onRemoveUnavailable, restoreStatus, onRetryCatalog }: {
   cart: StorefrontCartLine[];
   onClose: () => void;
@@ -1090,6 +1207,77 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
   onRetryCatalog: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [destinations, setDestinations] = useState<ShippingDestination[]>([]);
+  const [destinationStatus, setDestinationStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [destinationCode, setDestinationCode] = useState('');
+  const [selectedDepartment, setSelectedDepartment] = useState('');
+  const [ruralAddress, setRuralAddress] = useState(false);
+  const [shippingEstimateState, setShippingEstimateState] = useState<{
+    status: 'idle' | 'loading' | 'ready' | 'advisor' | 'error';
+    result: ShippingEstimate | null;
+    error: string;
+  }>({ status: 'idle', result: null, error: '' });
+  const shippingEstimateRequestId = useRef(0);
+  const cartFingerprint = cart.map((item) => `${item.product.id}:${item.qty}`).sort().join('|');
+
+  useEffect(() => {
+    let active = true;
+    void listShippingDestinations().then((values) => {
+      if (!active) return;
+      setDestinations(values);
+      setDestinationStatus('ready');
+      const saved = readSavedShippingDestination();
+      const initial = values.find((destination) => destination.code === saved?.code);
+      if (initial) {
+        setDestinationCode(initial.code);
+        setSelectedDepartment(initial.department);
+        setRuralAddress(saved?.ruralAddress ?? false);
+      }
+    }).catch((error) => {
+      if (!active) return;
+      setDestinationStatus('error');
+      setShippingEstimateState({
+        status: 'error', result: null,
+        error: error instanceof Error ? error.message : 'No fue posible cargar los municipios.',
+      });
+    });
+    return () => { active = false; };
+  }, []);
+
+  const selectedShippingDestination = destinations.find((destination) => destination.code === destinationCode) ?? null;
+  useEffect(() => {
+    if (selectedShippingDestination) saveShippingDestination(selectedShippingDestination, ruralAddress);
+  }, [selectedShippingDestination, ruralAddress]);
+
+  useEffect(() => {
+    const requestId = ++shippingEstimateRequestId.current;
+    if (!destinationCode || cart.length === 0 || restoreStatus !== 'ready') {
+      setShippingEstimateState({ status: 'idle', result: null, error: '' });
+      return () => { shippingEstimateRequestId.current += 1; };
+    }
+
+    setShippingEstimateState({ status: 'loading', result: null, error: '' });
+    void estimateShipping({
+      destinationCode,
+      ruralAddress,
+      items: cart.map((item) => ({ productId: item.product.id, quantity: item.qty }))
+        .sort((left, right) => left.productId.localeCompare(right.productId)),
+    }).then((result) => {
+      if (shippingEstimateRequestId.current !== requestId) return;
+      setShippingEstimateState({
+        status: result.requiresAdvisor ? 'advisor' : 'ready',
+        result,
+        error: result.message ?? '',
+      });
+    }).catch((error) => {
+      if (shippingEstimateRequestId.current !== requestId) return;
+      setShippingEstimateState({
+        status: 'error', result: null,
+        error: error instanceof Error ? error.message : 'No fue posible calcular el envío. Intenta de nuevo.',
+      });
+    });
+    return () => { shippingEstimateRequestId.current += 1; };
+  }, [destinationCode, ruralAddress, cartFingerprint, cart.length, restoreStatus]);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -1129,6 +1317,8 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
   }, []);
 
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const estimate = shippingEstimateState.result?.estimate ?? null;
+  const checkoutTotal = estimate ? estimate.subtotalCop + estimate.amountCop : null;
   return (
     <>
       <button type="button" aria-label="Cerrar carrito" className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" onClick={onClose} />
@@ -1210,23 +1400,67 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
               </div>
             ))
           )}
+          {cart.length > 0 && restoreStatus === 'ready' && (
+            <section aria-labelledby="cart-shipping-title" className="space-y-3 border-t border-slate-200 pt-4">
+              <div>
+                <h3 id="cart-shipping-title" className="text-sm font-bold text-slate-900">Calcula tu envío</h3>
+                <p className="mt-1 text-xs text-slate-500">Origen: Bogotá D.C.</p>
+              </div>
+              {destinationStatus === 'loading' && <p role="status" className="text-sm text-slate-600">Cargando municipios…</p>}
+              {destinationStatus === 'error' && <p role="alert" className="text-sm text-red-700">{shippingEstimateState.error || 'No fue posible cargar los municipios.'}</p>}
+              {destinationStatus === 'ready' && (
+                <>
+                  <ShippingDestinationFields
+                    destinations={destinations}
+                    selectedDepartment={selectedDepartment}
+                    destinationCode={destinationCode}
+                    idPrefix="cart-shipping"
+                    onDepartmentChange={(department) => {
+                      setSelectedDepartment(department);
+                      setDestinationCode('');
+                    }}
+                    onDestinationChange={setDestinationCode}
+                  />
+                  <label className="flex items-start gap-2 text-xs leading-5 text-slate-600">
+                    <input type="checkbox" checked={ruralAddress} onChange={(event) => setRuralAddress(event.target.checked)} className="mt-1 accent-[#1e3a8a]" />
+                    <span>Mi dirección está en una vereda, zona rural o de difícil acceso.</span>
+                  </label>
+                </>
+              )}
+              {!destinationCode && destinationStatus === 'ready' && (
+                <p role="status" className="text-sm text-slate-600">Selecciona tu ciudad para calcular el envío.</p>
+              )}
+              {shippingEstimateState.status === 'loading' && <p role="status" className="text-sm text-slate-600">Calculando envío…</p>}
+              {shippingEstimateState.status === 'error' && <p role="alert" className="text-sm text-amber-800">{shippingEstimateState.error}</p>}
+              {shippingEstimateState.status === 'advisor' && <p role="status" className="text-sm font-semibold text-amber-900">Consulta con un asesor para confirmar la cobertura y el valor.</p>}
+              {estimate && shippingEstimateState.status === 'ready' && (
+                <div role="status" className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+                  <p className="font-semibold">Envío a {estimate.destination.municipality} ({estimate.zone}) · {estimate.billableWeightKg} kg</p>
+                  <p>Tarifa base: {fmt(estimate.baseRateCop ?? estimate.amountCop)} COP</p>
+                  {(estimate.insuranceCop ?? 0) > 0 && <p>Seguro: {fmt(estimate.insuranceCop ?? 0)} COP</p>}
+                  <p className="font-bold">Costo de envío: {fmt(estimate.amountCop)} COP</p>
+                  <p className="text-emerald-800">Subtotal: {fmt(estimate.subtotalCop)} COP · Total: {fmt(checkoutTotal ?? 0)} COP</p>
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         {cart.length > 0 && restoreStatus === "ready" && (
           <div className="px-5 py-4 border-t border-slate-100 space-y-3">
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-500">
-                <span>Subtotal de referencia</span><span className="price text-slate-800">{fmt(subtotal)}</span>
+                <span>Subtotal</span><span className="price text-slate-800">{fmt(estimate?.subtotalCop ?? subtotal)}</span>
               </div>
               <div className="flex justify-between text-slate-500">
-                <span>Envío</span><span>Por confirmar</span>
+                <span>Envío</span><span>{estimate ? fmt(estimate.amountCop) : shippingEstimateState.status === 'advisor' ? 'Consulta con un asesor' : 'Por calcular'}</span>
               </div>
               <div className="flex justify-between font-extrabold text-slate-900 text-base border-t border-slate-100 pt-1.5">
-                <span>Total</span><span>Por confirmar</span>
+                <span>Total</span><span>{checkoutTotal === null ? 'Por calcular' : fmt(checkoutTotal)}</span>
               </div>
             </div>
             <p role="status" className="text-xs leading-5 text-slate-600">
-              Checkout no disponible. No se ha creado un pedido ni iniciado un pago.
+              El checkout vuelve a validar el envío antes de crear un pedido o iniciar un pago.
             </p>
             <Btn variant="primary" className="w-full" size="lg" onClick={onCheckout}>
               Revisar disponibilidad <ArrowRight size={16} />
@@ -2132,6 +2366,7 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
   const [destinationError, setDestinationError] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [destinationCode, setDestinationCode] = useState('');
+  const [ruralAddress, setRuralAddress] = useState(false);
   const [useOrderAddress, setUseOrderAddress] = useState(Boolean(resumedOrder));
   const [requoteProposal, setRequoteProposal] = useState<{
     quoteKey: string;
@@ -2209,6 +2444,7 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
     setRequoteError('');
     setDestinationCode('');
     setSelectedDepartment('');
+    setRuralAddress(false);
     setStep(0);
   }, [resumedOrder?.id]);
 
@@ -2219,8 +2455,9 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
       setDestinations(values);
       setDestinationStatus('ready');
       const currentAddress = resumedOrder?.shippingAddress ?? selectedAddress;
-      const matches = values.filter((item) => item.department === currentAddress?.state
-        && item.municipality === currentAddress?.city);
+      const addressMatch = findShippingDestinationForAddress(values, currentAddress?.city, currentAddress?.state);
+      const saved = readSavedShippingDestination();
+      const savedMatch = values.find((item) => item.code === saved?.code) ?? null;
       const previousSnapshot = resumedOrder?.shippingQuoteSnapshot;
       const previousCode = previousSnapshot
         && typeof previousSnapshot === 'object'
@@ -2230,12 +2467,12 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
         && 'destinationCode' in previousSnapshot.coverage
         ? previousSnapshot.coverage.destinationCode
         : null;
-      const exactPrevious = matches.find((item) => item.code === previousCode);
-      const uniqueMatch = matches.length === 1 ? matches[0] : null;
-      const initial = exactPrevious ?? uniqueMatch;
+      const exactPrevious = values.find((item) => item.code === previousCode) ?? null;
+      const initial = exactPrevious ?? addressMatch ?? savedMatch;
       if (initial) {
         setSelectedDepartment(initial.department);
         setDestinationCode(initial.code);
+        setRuralAddress(saved?.code === initial.code ? saved.ruralAddress : false);
       }
     }).catch((error) => {
       if (!active) return;
@@ -2244,6 +2481,10 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
     });
     return () => { active = false; };
   }, [resumedOrder?.id, selectedAddressId, destinations.length]);
+
+  useEffect(() => {
+    if (selectedDestination) saveShippingDestination(selectedDestination, ruralAddress);
+  }, [selectedDestination, ruralAddress]);
 
   const legacyAddress = activeAddress as (Order['shippingAddress'] & Pick<Address, 'line1'> & Partial<Pick<Address, 'line2'>>);
   const normalizedAddress = activeAddress && selectedDestination ? {
@@ -2276,7 +2517,7 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
   const quoteRequestInput: ShippingQuoteRequest | null = normalizedAddress
     && destinationCode && canUseCurrentAddress
     && normalizedItems.length > 0 && resumedCatalogValid
-    ? { destinationCode, address: normalizedAddress, items: normalizedItems }
+    ? { destinationCode, ruralAddress, address: normalizedAddress, items: normalizedItems }
     : null;
   const quoteAddressId = resumedOrder && useOrderAddress
     ? `order:${resumedOrder.id}`
@@ -2491,34 +2732,24 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
               {destinationStatus === 'loading' && <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">Cargando destinos configurados…</p>}
               {destinationStatus === 'error' && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{destinationError}</p>}
               {destinationStatus === 'ready' && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="checkout-shipping-department" className="mb-1 block text-xs font-bold uppercase text-slate-500">Departamento</label>
-                    <select id="checkout-shipping-department" value={selectedDepartment}
-                      onChange={(event) => {
-                        setSelectedDepartment(event.target.value);
-                        setDestinationCode('');
-                        setShippingQuoteState({ requestKey: null, status: 'idle', quote: null, error: '' });
-                      }}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm">
-                      <option value="">Selecciona departamento</option>
-                      {[...new Set(destinations.map((item) => item.department))].sort((a, b) => a.localeCompare(b, 'es')).map((department) => (
-                        <option key={department} value={department}>{department}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-shipping-destination" className="mb-1 block text-xs font-bold uppercase text-slate-500">Municipio / destino tarifario</label>
-                    <select id="checkout-shipping-destination" value={destinationCode}
-                      onChange={(event) => setDestinationCode(event.target.value)}
-                      disabled={!selectedDepartment}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm disabled:bg-slate-100">
-                      <option value="">Selecciona destino configurado</option>
-                      {destinations.filter((item) => item.department === selectedDepartment).map((item) => (
-                        <option key={item.code} value={item.code}>{item.municipality}</option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="space-y-3">
+                  <ShippingDestinationFields
+                    destinations={destinations}
+                    selectedDepartment={selectedDepartment}
+                    destinationCode={destinationCode}
+                    idPrefix="checkout-shipping"
+                    onDepartmentChange={(department) => {
+                      setSelectedDepartment(department);
+                      setDestinationCode('');
+                      setShippingQuoteState({ requestKey: null, status: 'idle', quote: null, error: '' });
+                    }}
+                    onDestinationChange={(code) => setDestinationCode(code)}
+                  />
+                  <label className="flex items-start gap-2 text-sm leading-5 text-slate-600">
+                    <input type="checkbox" checked={ruralAddress} onChange={(event) => setRuralAddress(event.target.checked)} className="mt-1 accent-[#1e3a8a]" />
+                    <span>Mi dirección está en una vereda, zona rural o de difícil acceso.</span>
+                  </label>
+                  {!destinationCode && <p role="status" className="text-sm text-slate-600">Selecciona tu ciudad para calcular el envío.</p>}
                 </div>
               )}
               {!resumedCatalogValid && <p role="alert" className="text-sm text-red-700">Un producto del pedido ya no está disponible para cotizar.</p>}
@@ -2533,8 +2764,11 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
               {quoteCanProceed && shippingQuote && (
                 <section role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                   <p className="font-semibold">Envío calculado por Urban Sport Store</p>
-                  <p>{shippingQuote.destination.department}, {shippingQuote.destination.municipality} · cobertura configurada</p>
+                  <p>Envío a {shippingQuote.destination.municipality} ({shippingQuote.zone ?? 'zona configurada'})</p>
+                  {shippingQuote.billableWeightKg !== undefined && <p>Peso facturable: {shippingQuote.billableWeightKg} kg</p>}
                   <p>Subtotal: {fmt(shippingQuote.subtotalCop)} COP</p>
+                  {shippingQuote.baseRateCop !== undefined && <p>Tarifa base: {fmt(shippingQuote.baseRateCop)} COP</p>}
+                  {(shippingQuote.insuranceCop ?? 0) > 0 && <p>Seguro: {fmt(shippingQuote.insuranceCop ?? 0)} COP</p>}
                   <p>Envío: {fmt(shippingQuote.amountCop)} COP</p>
                   <p>Total: {fmt(quoteSummary.totalCop ?? 0)} COP</p>
                   <p>Vigente hasta {new Date(shippingQuote.expiresAt).toLocaleTimeString('es-CO')}</p>
@@ -2607,8 +2841,11 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
               {shippingQuoteStatus === 'error' && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{shippingQuoteError || 'No hay una cotización válida para esta dirección y estos artículos.'}</p>}
               {quoteCanProceed && shippingQuote && (
                 <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-                  <p className="font-bold">{shippingQuote.destination.department}, {shippingQuote.destination.municipality} · cobertura configurada</p>
+                  <p className="font-bold">Envío a {shippingQuote.destination.municipality} ({shippingQuote.zone ?? 'zona configurada'})</p>
+                  {shippingQuote.billableWeightKg !== undefined && <p>Peso facturable: <strong>{shippingQuote.billableWeightKg} kg</strong></p>}
                   <p>Subtotal: <strong>{fmt(shippingQuote.subtotalCop)} COP</strong></p>
+                  {shippingQuote.baseRateCop !== undefined && <p>Tarifa base: <strong>{fmt(shippingQuote.baseRateCop)} COP</strong></p>}
+                  {(shippingQuote.insuranceCop ?? 0) > 0 && <p>Seguro: <strong>{fmt(shippingQuote.insuranceCop ?? 0)} COP</strong></p>}
                   <p>Envío: <strong>{fmt(shippingQuote.amountCop)} COP</strong></p>
                   <p>Total: <strong>{fmt(quoteSummary.totalCop ?? 0)} COP</strong></p>
                   <p>Entrega estimada: <strong>{shippingQuote.estimatedDelivery.minBusinessDays === shippingQuote.estimatedDelivery.maxBusinessDays

@@ -1,0 +1,103 @@
+{
+  "_comment": "VERIFICAR CON LA TABLA DE POBLACIONES DE COORDINADORA (ORIGEN BOGOTÁ)",
+  "zoneMunicipalities": {
+    "LOCAL": [
+      { "department": "Bogotá D.C.", "municipality": "Bogotá D.C." },
+      { "department": "Bogotá D.C.", "municipality": "Bogotá" },
+      { "department": "Cundinamarca", "municipality": "Soacha" },
+      { "department": "Cundinamarca", "municipality": "Chía" },
+      { "department": "Cundinamarca", "municipality": "Cajicá" },
+      { "department": "Cundinamarca", "municipality": "Funza" },
+      { "department": "Cundinamarca", "municipality": "Mosquera" },
+      { "department": "Cundinamarca", "municipality": "Madrid" },
+      { "department": "Cundinamarca", "municipality": "Cota" },
+      { "department": "Cundinamarca", "municipality": "Sopó" },
+      { "department": "Cundinamarca", "municipality": "La Calera" }
+    ],
+    "REGIONAL": [
+      { "department": "Boyacá", "municipality": "Tunja" },
+      { "department": "Cundinamarca", "municipality": "Girardot" },
+      { "department": "Meta", "municipality": "Villavicencio" },
+      { "department": "Tolima", "municipality": "Ibagué" },
+      { "department": "Cundinamarca", "municipality": "Fusagasugá" },
+      { "department": "Cundinamarca", "municipality": "Zipaquirá" },
+      { "department": "Cundinamarca", "municipality": "Facatativá" }
+    ],
+    "NACIONAL_1": [
+      { "department": "Antioquia", "municipality": "Medellín" },
+      { "department": "Valle del Cauca", "municipality": "Cali" },
+      { "department": "Atlántico", "municipality": "Barranquilla" },
+      { "department": "Bolívar", "municipality": "Cartagena" },
+      { "department": "Santander", "municipality": "Bucaramanga" },
+      { "department": "Risaralda", "municipality": "Pereira" },
+      { "department": "Caldas", "municipality": "Manizales" },
+      { "department": "Quindío", "municipality": "Armenia" },
+      { "department": "Norte de Santander", "municipality": "Cúcuta" },
+      { "department": "Magdalena", "municipality": "Santa Marta" },
+      { "department": "Huila", "municipality": "Neiva" },
+      { "department": "Cauca", "municipality": "Popayán" }
+    ],
+    "ZONAL": [
+      { "department": "Córdoba", "municipality": "Montería" },
+      { "department": "Sucre", "municipality": "Sincelejo" },
+      { "department": "Cesar", "municipality": "Valledupar" },
+      { "department": "Nariño", "municipality": "Pasto" },
+      { "department": "Caquetá", "municipality": "Florencia" },
+      { "department": "La Guajira", "municipality": "Riohacha" },
+      { "department": "Casanare", "municipality": "Yopal" },
+      { "department": "Norte de Santander", "municipality": "Pamplona" }
+    ],
+    "ESPECIAL": [
+      { "department": "San Andrés, Providencia y Santa Catalina", "municipality": "San Andrés" },
+      { "department": "San Andrés, Providencia y Santa Catalina", "municipality": "Providencia" },
+      { "department": "Amazonas", "municipality": "Leticia" },
+      { "department": "Vaupés", "municipality": "Mitú" },
+      { "department": "Guainía", "municipality": "Inírida" },
+      { "department": "Vichada", "municipality": "Puerto Carreño" },
+      { "department": "Chocó", "municipality": "Acandí" },
+      { "department": "Chocó", "municipality": "Juradó" },
+      { "department": "Chocó", "municipality": "Nuquí" },
+      { "department": "Chocó", "municipality": "Bajo Baudó" },
+      { "department": "Chocó", "municipality": "Alto Baudó" },
+      { "department": "Chocó", "municipality": "Bojayá" },
+      { "department": "Chocó", "municipality": "Medio Atrato" },
+      { "department": "Chocó", "municipality": "Medio Baudó" },
+      { "department": "Chocó", "municipality": "El Litoral del San Juan" },
+      { "department": "Chocó", "municipality": "Sipí" },
+      { "department": "Chocó", "municipality": "Riosucio" }
+    ]
+  },
+  "departmentDefaults": {
+    "Cundinamarca": "REGIONAL",
+    "Amazonas": "ESPECIAL",
+    "Guainía": "ESPECIAL",
+    "Vaupés": "ESPECIAL",
+    "Vichada": "ESPECIAL"
+  },
+  "consultWithAdvisor": {
+    "nonMunicipalAreaTypes": ["Área no municipalizada"],
+    "municipalities": [
+      { "department": "Amazonas", "municipality": "La Chorrera" },
+      { "department": "Amazonas", "municipality": "La Pedrera" },
+      { "department": "Amazonas", "municipality": "Tarapacá" },
+      { "department": "Amazonas", "municipality": "Puerto Alegría" },
+      { "department": "Amazonas", "municipality": "Puerto Arica" },
+      { "department": "Amazonas", "municipality": "Mirití-Paraná" },
+      { "department": "Guainía", "municipality": "Barranco Minas" },
+      { "department": "Guainía", "municipality": "Mapiripana" },
+      { "department": "Guainía", "municipality": "San Felipe" },
+      { "department": "Guainía", "municipality": "La Guadalupe" },
+      { "department": "Guainía", "municipality": "Cacahual" },
+      { "department": "Guainía", "municipality": "Pana Pana" },
+      { "department": "Guainía", "municipality": "Morichal" },
+      { "department": "Vaupés", "municipality": "Carurú" },
+      { "department": "Vaupés", "municipality": "Taraira" },
+      { "department": "Vaupés", "municipality": "Papunahua" },
+      { "department": "Vaupés", "municipality": "Yavaraté" },
+      { "department": "Vichada", "municipality": "Cumaribo" },
+      { "department": "Vichada", "municipality": "La Primavera" },
+      { "department": "Vichada", "municipality": "Santa Rosalía" }
+    ],
+    "ruralAddressNeedsAdvisor": true
+  }
+}

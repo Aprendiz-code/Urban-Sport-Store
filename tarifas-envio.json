@@ -1,0 +1,36 @@
+{
+  "currency": "COP",
+  "origin": {
+    "department": "Bogotá D.C.",
+    "municipality": "Bogotá D.C.",
+    "daneCode": "11001",
+    "shippingCode": "11001000"
+  },
+  "packagingWeightKg": 0,
+  "insurance": {
+    "percentage": 0.005,
+    "thresholdCop": 100000
+  },
+  "estimatedDeliveryDays": { "min": 2, "max": 5 },
+  "categoryWeightsKg": {
+    "tenis": 0.25,
+    "zapatillas": 0.25,
+    "calzado": 0.25,
+    "ropa": 0.35,
+    "accesorios": 0.2,
+    "perfumes": 0.5,
+    "relojes": 0.35,
+    "gafas": 0.15,
+    "default": 0.25
+  },
+  "weightBands": [
+    { "minKg": 1, "maxKg": 2, "rates": { "LOCAL": 8474, "REGIONAL": 10697, "NACIONAL_1": 18012, "ZONAL": 24463, "OTRAS": 28196, "ESPECIAL": 41750 } },
+    { "minKg": 3, "maxKg": 5, "rates": { "LOCAL": 15267, "REGIONAL": 18449, "NACIONAL_1": 25061, "ZONAL": 38827, "OTRAS": 46446, "ESPECIAL": 65130 } },
+    { "minKg": 6, "maxKg": 10, "rates": { "LOCAL": 19133, "REGIONAL": 24168, "NACIONAL_1": 37801, "ZONAL": 70946, "OTRAS": 85234, "ESPECIAL": 119260 } },
+    { "minKg": 11, "maxKg": 15, "rates": { "LOCAL": 20834, "REGIONAL": 26049, "NACIONAL_1": 40632, "ZONAL": 76266, "OTRAS": 91542, "ESPECIAL": 128220 } },
+    { "minKg": 16, "maxKg": 30, "rates": { "LOCAL": 23066, "REGIONAL": 29260, "NACIONAL_1": 45638, "ZONAL": 85386, "OTRAS": 102619, "ESPECIAL": 143600 } }
+  ],
+  "additionalKgBetween30And50": { "LOCAL": 570, "REGIONAL": 675, "NACIONAL_1": 1220, "ZONAL": 2570, "OTRAS": 3165, "ESPECIAL": 4155 },
+  "rateAt50Kg": { "LOCAL": 33896, "REGIONAL": 42085, "NACIONAL_1": 68818, "ZONAL": 134216, "OTRAS": 162754, "ESPECIAL": 226700 },
+  "additionalKgAbove50": { "LOCAL": 635, "REGIONAL": 740, "NACIONAL_1": 1335, "ZONAL": 2840, "OTRAS": 3470, "ESPECIAL": 4565 }
+}

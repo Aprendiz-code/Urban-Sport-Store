@@ -10,6 +10,7 @@ export function getShippingQuoteRequestKey(
   return JSON.stringify({
     addressId,
     destinationCode: request.destinationCode,
+    ruralAddress: request.ruralAddress ?? false,
     address: request.address,
     items: [...request.items].sort((left, right) => left.productId.localeCompare(right.productId)),
   });
