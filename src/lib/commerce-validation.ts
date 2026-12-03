@@ -60,7 +60,17 @@ export const inlineOrderAddressSchema = z.object({
 
 export const shippingQuoteRequestSchema = z.object({
   destinationCode: z.string().regex(/^\d{8}$/, 'Selecciona un destino tarifario válido.'),
+  ruralAddress: z.boolean().optional(),
   address: inlineOrderAddressSchema.extend({ country: z.literal('CO') }),
+  items: z.array(pendingOrderItemSchema).min(1, 'Debe incluir al menos un producto.').max(20, 'El pedido admite hasta 20 productos distintos.')
+    .refine((items) => new Set(items.map((item) => item.productId)).size === items.length, {
+      message: 'No repitas productos en el pedido.',
+    }),
+}).strict();
+
+export const shippingEstimateRequestSchema = z.object({
+  destinationCode: z.string().regex(/^\d{8}$/, 'Selecciona un municipio válido.'),
+  ruralAddress: z.boolean().optional(),
   items: z.array(pendingOrderItemSchema).min(1, 'Debe incluir al menos un producto.').max(20, 'El pedido admite hasta 20 productos distintos.')
     .refine((items) => new Set(items.map((item) => item.productId)).size === items.length, {
       message: 'No repitas productos en el pedido.',
@@ -76,7 +86,7 @@ export function normalizeShippingQuoteRequest(
   };
 }
 
-export const createOrderRequestSchema = shippingQuoteRequestSchema.omit({ destinationCode: true }).extend({
+export const createOrderRequestSchema = shippingQuoteRequestSchema.omit({ destinationCode: true, ruralAddress: true }).extend({
   shippingQuoteId: z.string({ required_error: 'Confirma una cotización de envío vigente antes de pagar.' })
     .uuid('La cotización de envío no es válida.'),
   note: z.string().trim().max(500).optional(),

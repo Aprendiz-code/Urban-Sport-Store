@@ -5,7 +5,7 @@ vi.mock('../supabase-auth', () => ({
 }));
 
 import { getAccessToken } from '../supabase-auth';
-import { createPendingOrder, createShippingQuote, OrderServiceError, verifyWompiPaymentReturn } from '../order-service';
+import { createPendingOrder, createShippingQuote, estimateShipping, listShippingDestinations, OrderServiceError, verifyWompiPaymentReturn } from '../order-service';
 import { cancelPendingOrder, getMyOrder, listMyOrders } from '../order-service';
 import { createWompiPaymentSession } from '../order-service';
 
@@ -49,6 +49,62 @@ beforeEach(() => {
 });
 
 describe('order service', () => {
+  it('loads the DANE catalogue without requiring a session', async () => {
+    vi.mocked(getAccessToken).mockResolvedValue(null);
+    const destinations = [{
+      code: '05001000', daneCode: '05001', department: 'Antioquia', municipality: 'Medellín', type: 'Municipio',
+    }];
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ ok: true, data: { destinations } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listShippingDestinations()).resolves.toEqual(destinations);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('Authorization')).toBe(false);
+  });
+
+  it('sends only destination and quantities to the public estimate endpoint', async () => {
+    vi.mocked(getAccessToken).mockResolvedValue(null);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ ok: true, data: {
+        requiresAdvisor: false,
+        estimate: {
+          provider: 'coordinadora',
+          calculatedBy: 'urban_sport_store',
+          currency: 'COP',
+          amountCop: 18112,
+          subtotalCop: 120000,
+          coverage: { covered: true, originCode: '11001000', destinationCode: '05001000' },
+          destination: { code: '05001000', daneCode: '05001', department: 'Antioquia', municipality: 'Medellín', type: 'Municipio' },
+          estimatedDelivery: { minBusinessDays: 2, maxBusinessDays: 5 },
+          zone: 'NACIONAL_1',
+          billableWeightKg: 1,
+          baseRateCop: 18012,
+          insuranceCop: 100,
+          breakdown: {},
+        },
+      } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(estimateShipping({
+      destinationCode: '05001000',
+      items: [{ productId: validQuoteRequest.items[0].productId, quantity: 4 }],
+    })).resolves.toMatchObject({ requiresAdvisor: false, estimate: { amountCop: 18112, zone: 'NACIONAL_1' } });
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/shipping/estimate');
+    expect(JSON.parse(String(options?.body))).toEqual({
+      destinationCode: '05001000',
+      items: [{ productId: validQuoteRequest.items[0].productId, quantity: 4 }],
+    });
+    expect(JSON.parse(String(options?.body))).not.toHaveProperty('unitPriceCop');
+    expect(new Headers(options?.headers).has('Authorization')).toBe(false);
+  });
+
   it('requests a server quote using only address and product quantities', async () => {
     vi.mocked(getAccessToken).mockResolvedValue('session-token');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(

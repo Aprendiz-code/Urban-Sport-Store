@@ -8,6 +8,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "shipping:test": "node scripts/test-shipping-calculator.mjs",
     "supabase:preflight": "node scripts/supabase-preflight.mjs",
     "supabase:staging:preflight": "node scripts/supabase-staging-preflight.mjs",
     "e2e": "playwright test --config=e2e/playwright.config.ts"

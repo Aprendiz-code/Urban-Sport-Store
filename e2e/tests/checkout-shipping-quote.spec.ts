@@ -73,6 +73,7 @@ interface CheckoutHarnessOptions {
 
 interface CheckoutHarness {
   quoteRequests: Array<{ destinationCode: string; address: { city: string }; items: Array<{ productId: string; quantity: number }> }>;
+  estimateRequests: Array<{ destinationCode: string; ruralAddress?: boolean; items: Array<{ productId: string; quantity: number }> }>;
   orders: Array<Record<string, unknown>>;
   sessions: string[];
   blockedRequests: string[];
@@ -89,6 +90,7 @@ async function fulfillJson(route: Route, status: number, data: unknown) {
 
 async function installCheckoutHarness(page: Page, options: CheckoutHarnessOptions = {}): Promise<CheckoutHarness> {
   const quoteRequests: CheckoutHarness['quoteRequests'] = [];
+  const estimateRequests: CheckoutHarness['estimateRequests'] = [];
   const orders: CheckoutHarness['orders'] = [];
   const sessions: string[] = [];
   const blockedRequests: string[] = [];
@@ -137,9 +139,41 @@ async function installCheckoutHarness(page: Page, options: CheckoutHarnessOption
           ok: true,
           data: {
             destinations: [
-              { code: '11001000', department: 'Cundinamarca', municipality: 'Bogotá' },
-              { code: '05001000', department: 'Antioquia', municipality: 'Medellín' },
+              { code: '11001000', daneCode: '11001', department: 'Bogotá D.C.', municipality: 'Bogotá D.C.', type: 'Municipio' },
+              { code: '05001000', daneCode: '05001', department: 'Antioquia', municipality: 'Medellín', type: 'Municipio' },
             ],
+          },
+        });
+        return;
+      }
+      if (pathname === '/api/shipping/estimate' && route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as CheckoutHarness['estimateRequests'][number];
+        estimateRequests.push(body);
+        const isMedellin = body.destinationCode === '05001000';
+        const destination = isMedellin
+          ? { code: '05001000', daneCode: '05001', department: 'Antioquia', municipality: 'Medellín', type: 'Municipio' }
+          : { code: '11001000', daneCode: '11001', department: 'Bogotá D.C.', municipality: 'Bogotá D.C.', type: 'Municipio' };
+        const quantity = body.items.reduce((total, item) => total + item.quantity, 0);
+        const baseRateCop = isMedellin ? 18012 : 8474;
+        const subtotalCop = 1000 * quantity;
+        const insuranceCop = Math.round(Math.max(0, subtotalCop - 100000) * 0.005);
+        await fulfillJson(route, 200, {
+          ok: true,
+          data: {
+            requiresAdvisor: false,
+            estimate: {
+              provider: 'coordinadora',
+              currency: 'COP',
+              amountCop: baseRateCop + insuranceCop,
+              subtotalCop,
+              zone: isMedellin ? 'NACIONAL_1' : 'LOCAL',
+              billableWeightKg: 1,
+              baseRateCop,
+              insuranceCop,
+              destination,
+              estimatedDelivery: { minBusinessDays: 2, maxBusinessDays: 5 },
+              breakdown: { ciudad: destination.municipality, departamento: destination.department },
+            },
           },
         });
         return;
@@ -157,9 +191,13 @@ async function installCheckoutHarness(page: Page, options: CheckoutHarnessOption
           : 300_000;
         const quoteId = `${quoteBaseId}${String(quoteRequests.length).padStart(12, '0')}`;
         const destination = body.destinationCode === '05001000'
-          ? { code: '05001000', department: 'Antioquia', municipality: 'Medellín' }
-          : { code: '11001000', department: 'Cundinamarca', municipality: 'Bogotá' };
+          ? { code: '05001000', daneCode: '05001', department: 'Antioquia', municipality: 'Medellín', type: 'Municipio' }
+          : { code: '11001000', daneCode: '11001', department: 'Bogotá D.C.', municipality: 'Bogotá D.C.', type: 'Municipio' };
         const quantity = body.items.reduce((total, item) => total + item.quantity, 0);
+        const isMedellin = body.destinationCode === '05001000';
+        const baseRateCop = isMedellin ? 18012 : 8474;
+        const subtotalCop = 1000 * quantity;
+        const insuranceCop = Math.round(Math.max(0, subtotalCop - 100000) * 0.005);
         await fulfillJson(route, 201, {
           ok: true,
           data: {
@@ -168,10 +206,15 @@ async function installCheckoutHarness(page: Page, options: CheckoutHarnessOption
               provider: 'coordinadora',
               currency: 'COP',
               calculatedBy: 'urban_sport_store',
-              amountCop: 9010 + (body.destinationCode === '05001000' ? 1 : 0) + Math.max(0, quantity - 1),
-              subtotalCop: 1000 * quantity,
+              amountCop: baseRateCop + insuranceCop,
+              subtotalCop,
+              zone: isMedellin ? 'NACIONAL_1' : 'LOCAL',
+              billableWeightKg: 1,
+              baseRateCop,
+              insuranceCop,
               coverage: { covered: true, originCode: '11001000', destinationCode: destination.code },
               destination,
+              breakdown: { ciudad: destination.municipality, departamento: destination.department },
               estimatedDelivery: { minBusinessDays: 2, maxBusinessDays: 4 },
               expiresAt: new Date(Date.now() + expiresIn).toISOString(),
             },
@@ -284,6 +327,7 @@ async function installCheckoutHarness(page: Page, options: CheckoutHarnessOption
 
   return {
     quoteRequests,
+    estimateRequests,
     orders,
     sessions,
     blockedRequests,
@@ -318,12 +362,12 @@ test('shows the quote returned by the backend before payment and sends its exact
   await harness.openCheckout();
 
   await expect(page.getByText('Envío calculado por Urban Sport Store', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Cundinamarca, Bogotá · cobertura configurada')).toBeVisible();
-  await expect(page.getByText('Envío: $9.010 COP', { exact: true })).toBeVisible();
-  await expect(page.getByText('Total: $10.010 COP', { exact: true })).toBeVisible();
-  await expect(page.getByText('Entrega estimada: 2 día(s) hábil(es).', { exact: true })).toBeVisible();
+  await expect(page.getByText('Envío a Bogotá D.C. (LOCAL)')).toBeVisible();
+  await expect(page.getByText('Envío: $8.474 COP', { exact: true })).toBeVisible();
+  await expect(page.getByText('Total: $9.474 COP', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Entrega estimada: 2–5 días hábiles/)).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByText(/Entrega estimada: 2–4 días hábiles/)).toBeVisible();
+  await expect(page.getByText(/Entrega estimada: 2–5 días hábiles/)).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('heading', { name: 'Pago con Wompi Sandbox' })).toBeVisible();
   await page.getByRole('button', { name: /Pagar con Wompi/ }).evaluate((button: HTMLButtonElement) => {
@@ -343,8 +387,8 @@ test('invalidates the prior quote when the address and cart quantity change', as
 
   await page.getByRole('radio', { name: /Oficina/ }).check();
   await expect(page.getByText('Calculando envío con tarifas configuradas…', { exact: true })).toBeVisible();
-  await expect(page.getByText('Envío: $9.010 COP', { exact: true })).not.toBeVisible();
-  await expect(page.getByText('Envío: $9.011 COP', { exact: true })).toBeVisible();
+  await expect(page.getByText('Envío: $8.474 COP', { exact: true })).not.toBeVisible();
+  await expect(page.getByText('Envío: $18.012 COP', { exact: true })).toBeVisible();
   expect(harness.quoteRequests[harness.quoteRequests.length - 1]).toMatchObject({
     destinationCode: '05001000',
     address: { city: 'Medellín' },
@@ -354,9 +398,9 @@ test('invalidates the prior quote when the address and cart quantity change', as
   await page.getByRole('button', { name: /Abrir carrito, 1 artículos/ }).click();
   await page.getByRole('button', { name: 'Aumentar cantidad de Tenis E2E' }).click();
   await expect(page.getByText('Calculando envío con tarifas configuradas…', { exact: true })).toBeVisible();
-  await expect(page.getByText('Envío: $9.011 COP', { exact: true })).not.toBeVisible();
+  await expect(page.getByText('Envío: $18.012 COP', { exact: true })).not.toBeVisible();
   await page.getByRole('button', { name: 'Cerrar carrito' }).click();
-  await expect(page.getByText('Envío: $9.012 COP', { exact: true })).toBeVisible();
+  await expect(page.getByText('Envío: $18.012 COP', { exact: true })).toBeVisible();
   expect(harness.quoteRequests[harness.quoteRequests.length - 1]).toMatchObject({
     destinationCode: '05001000',
     address: { city: 'Medellín' },
@@ -372,7 +416,7 @@ test('renews a quote after it expires from the address step', async ({ page }) =
   await expect(page.getByRole('alert')).toContainText('La cotización venció.');
   await expect(page.getByRole('button', { name: 'Volver a cotizar' })).toBeVisible();
   await page.getByRole('button', { name: 'Volver a cotizar' }).click();
-  await expect(page.getByText('Envío: $9.010 COP', { exact: true })).toBeVisible();
+  await expect(page.getByText('Envío: $8.474 COP', { exact: true })).toBeVisible();
   expect(harness.quoteRequests).toHaveLength(2);
   expect(harness.orders).toHaveLength(0);
   expect(harness.sessions).toHaveLength(0);

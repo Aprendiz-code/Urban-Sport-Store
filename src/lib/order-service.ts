@@ -2,6 +2,7 @@ import type { Order, CheckoutRequest, OrderAddressSnapshot, OrderRequestItem, Sh
 import {
   createOrderRequestSchema,
   normalizeShippingQuoteRequest,
+  shippingEstimateRequestSchema,
   shippingQuoteRequestSchema,
 } from './commerce-validation';
 import { getAccessToken } from './supabase-auth';
@@ -23,7 +24,14 @@ export class OrderServiceError extends Error {
 
 export interface ShippingQuoteRequest {
   destinationCode: string;
+  ruralAddress?: boolean;
   address: OrderAddressSnapshot;
+  items: OrderRequestItem[];
+}
+
+export interface ShippingEstimateRequest {
+  destinationCode: string;
+  ruralAddress?: boolean;
   items: OrderRequestItem[];
 }
 
@@ -38,10 +46,21 @@ export interface ShippingQuote {
   destination: ShippingDestination;
   estimatedDelivery: { minBusinessDays: number; maxBusinessDays: number };
   expiresAt: string;
+  zone?: string;
+  billableWeightKg?: number;
+  baseRateCop?: number;
+  insuranceCop?: number;
+  breakdown?: Record<string, unknown>;
+}
+
+export interface ShippingEstimate {
+  requiresAdvisor: boolean;
+  message?: string;
+  estimate: Omit<ShippingQuote, 'id' | 'expiresAt'> | null;
 }
 
 export async function listShippingDestinations(): Promise<ShippingDestination[]> {
-  const result = await request<unknown>('/shipping/destinations');
+  const result = await requestPublic<unknown>('/shipping/destinations');
   const destinations = result && typeof result === 'object' && 'destinations' in result
     ? (result as { destinations: unknown }).destinations
     : null;
@@ -50,11 +69,38 @@ export async function listShippingDestinations(): Promise<ShippingDestination[]>
     const item = value as Partial<ShippingDestination>;
     return typeof item.code === 'string' && /^\d{8}$/.test(item.code)
       && typeof item.department === 'string' && item.department.length > 0
-      && typeof item.municipality === 'string' && item.municipality.length > 0;
+      && typeof item.municipality === 'string' && item.municipality.length > 0
+      && (item.daneCode === undefined || /^\d{5}$/.test(item.daneCode))
+      && (item.type === undefined || typeof item.type === 'string');
   })) {
     throw new OrderServiceError(503, 'Los destinos configurados no están disponibles.');
   }
   return destinations as ShippingDestination[];
+}
+
+export async function estimateShipping(input: ShippingEstimateRequest): Promise<ShippingEstimate> {
+  const validated = shippingEstimateRequestSchema.safeParse(input);
+  if (!validated.success) throw new OrderServiceError(400, validated.error.issues[0]?.message ?? 'Solicitud de cotización inválida.');
+  const normalizedRequest = {
+    ...validated.data,
+    items: [...validated.data.items].sort((left, right) => left.productId.localeCompare(right.productId)),
+  };
+  const result = await requestPublic<unknown>('/shipping/estimate', {
+    method: 'POST',
+    body: JSON.stringify(normalizedRequest),
+  });
+  if (!result || typeof result !== 'object' || typeof (result as any).requiresAdvisor !== 'boolean') {
+    throw new OrderServiceError(503, 'No se recibió una estimación de envío válida.');
+  }
+  const value = result as ShippingEstimate;
+  if (value.requiresAdvisor) return value;
+  const estimate = value.estimate as Partial<ShippingQuote> | null;
+  if (!estimate || !Number.isFinite(estimate.amountCop) || !Number.isFinite(estimate.subtotalCop)
+    || !Number.isInteger(estimate.billableWeightKg) || typeof estimate.zone !== 'string'
+    || !estimate.destination || estimate.destination.code !== normalizedRequest.destinationCode) {
+    throw new OrderServiceError(503, 'No se recibió una estimación de envío válida.');
+  }
+  return value;
 }
 
 export async function createShippingQuote(input: ShippingQuoteRequest): Promise<ShippingQuote> {
@@ -125,6 +171,26 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new OrderServiceError(
       response.status,
       payload?.error?.message ?? 'La operación de pedidos no está disponible.',
+      typeof payload?.error?.code === 'string' ? payload.error.code : undefined,
+      payload?.data,
+    );
+  }
+  return payload?.data as T;
+}
+
+async function requestPublic<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_ROOT}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init.headers },
+  });
+  const payload = await response.json().catch(() => null) as {
+    data?: unknown;
+    error?: { code?: string | number; message?: string };
+  } | null;
+  if (!response.ok) {
+    throw new OrderServiceError(
+      response.status,
+      payload?.error?.message ?? 'La operación de envíos no está disponible.',
       typeof payload?.error?.code === 'string' ? payload.error.code : undefined,
       payload?.data,
     );

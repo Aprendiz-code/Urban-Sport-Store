@@ -151,8 +151,10 @@ export interface Address {
 
 export interface ShippingDestination {
   code: string;
+  daneCode?: string;
   department: string;
   municipality: string;
+  type?: string;
 }
 
 export interface CartItem {
