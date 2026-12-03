@@ -28,13 +28,13 @@ describe('admin product image route consolidation', () => {
     expect(routeMocks.handleImageUpload).toHaveBeenCalledWith(request, response);
   });
 
-  it('rewrites the public upload URL and maps the local API router to the same function', () => {
+  it('routes the public API through the shared router and dispatches the upload URL', () => {
     const vercelConfig = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
     const apiRouter = readFileSync(new URL('../index.ts', import.meta.url), 'utf8');
 
-    expect(vercelConfig.rewrites).toContainEqual({
-      source: '/api/admin/product-images',
-      destination: '/api/admin/products?resource=product-image',
+    expect(vercelConfig.routes).toContainEqual({
+      src: '/api/(.*)',
+      dest: 'api/index.ts',
     });
     expect(apiRouter).toContain("'/api/admin/product-images': () => import('./admin/products/index.ts')");
     expect(apiRouter).not.toContain("import('./admin/product-images.ts')");

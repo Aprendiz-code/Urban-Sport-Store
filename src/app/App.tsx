@@ -277,7 +277,6 @@ const mapProductRecordToAppProduct = (record: ProductRecord, categories: readonl
     colors: record.color_name
       ? [{ name: record.color_name, hex: record.color_hex ?? "#000000" }]
       : (record.colors ?? []),
-    colors: record.colors ?? [],
     sizes: record.sizes ?? [],
     specifications: record.specifications ?? [],
     isActive: record.is_active !== false,
@@ -1139,7 +1138,7 @@ function ShippingDestinationFields({
     } else if (!isEditing.current) {
       setMunicipalityQuery('');
     }
-  }, [selectedCode, destinations]);
+  }, [destinationCode, destinations]);
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -4529,7 +4528,6 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
       colors: productForm.colors.map((color) => ({ name: color.name, hex: color.hex })),
       sizes: normalizedSizes,
       specifications: normalizedSpecifications,
-      colors: productForm.colors.map((color) => ({ name: color.name, hex: color.hex })),
       shippingWeightGrams: productForm.shippingWeightGrams,
       shippingLengthCm: productForm.shippingLengthCm,
       shippingWidthCm: productForm.shippingWidthCm,

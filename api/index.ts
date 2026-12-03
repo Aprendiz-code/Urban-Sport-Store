@@ -12,7 +12,7 @@ const CORS_ORIGINS = new Set([
   'http://127.0.0.1:4173',
 ]);
 
-function applyCors(req: http.IncomingMessage, res: http.ServerResponse) {
+function applyCors(req: any, res: any) {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
   if (origin && CORS_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -25,7 +25,7 @@ function applyCors(req: http.IncomingMessage, res: http.ServerResponse) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
 }
 
-function jsonError(res: http.ServerResponse, status: number, message: string) {
+function jsonError(res: any, status: number, message: string) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify({ ok: false, error: { code: status, message } }));
@@ -34,6 +34,10 @@ function jsonError(res: http.ServerResponse, status: number, message: string) {
 async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1:3000');
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  req.query ??= {};
+  for (const [key, value] of url.searchParams.entries()) {
+    (req.query as Record<string, string | string[]>)[key] = value;
+  }
 
   const handlers: Record<string, () => Promise<{ default: (req: http.IncomingMessage, res: http.ServerResponse) => Promise<unknown> | unknown }>> = {
     '/api/health': () => import('./health.ts'),
@@ -119,7 +123,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
   return jsonError(res, 404, 'Route not found.');
 }
 
-const server = http.createServer(async (req, res) => {
+export default async function handler(req: any, res: any) {
   applyCors(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -129,14 +133,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    await resolveRoute(req, res);
+    await resolveRoute(req as RoutedRequest, res);
   } catch {
     console.error('Unhandled API request error.');
     jsonError(res, 500, 'Internal server error');
   }
-});
+}
 
-const port = Number(process.env.PORT ?? 3000);
-server.listen(port, '127.0.0.1', () => {
-  console.log(`Local API running at http://127.0.0.1:${port}`);
-});
+if (!process.env.VERCEL) {
+  const server = http.createServer(async (req, res) => {
+    await handler(req, res);
+  });
+
+  const port = Number(process.env.PORT ?? 3000);
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Local API running at http://127.0.0.1:${port}`);
+  });
+}
