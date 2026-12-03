@@ -3,6 +3,7 @@ import { ApiError, jsonError, jsonResponse } from '../../lib/api-helpers/respons
 import { supabaseAdmin } from '../../lib/api-helpers/supabase.ts';
 import { requireActiveProfile } from '../../lib/api-helpers/admin.ts';
 import { requireAuthenticatedUser } from '../../lib/api-helpers/auth.ts';
+import { handleShippingEstimate } from '../../lib/server/shipping-estimate-handler.ts';
 import tarifasEnvio from '../../tarifas-envio.json' with { type: 'json' };
 import { calculateTariffQuote, ShippingTariffError } from '../../lib/server/shipping-tariff-service.ts';
 import {
@@ -31,6 +32,12 @@ function parseJsonBody(req: any): Promise<unknown> {
 }
 
 export default async function handler(req: any, res: any) {
+  const requestUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+  const resource = typeof req.query?.resource === 'string'
+    ? req.query.resource
+    : requestUrl.searchParams.get('resource');
+  if (resource === 'estimate') return handleShippingEstimate(req, res);
+
   if (req.method !== 'POST') return jsonError(res, 405, 'Método no permitido.');
   try {
     const user = await requireAuthenticatedUser(req);
