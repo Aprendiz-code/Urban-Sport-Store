@@ -100,6 +100,7 @@ function orderRow(overrides: Record<string, unknown> = {}) {
 describe('secure orders endpoints', () => {
   let profileQuery: ReturnType<typeof createQuery>;
   let ordersQuery: ReturnType<typeof createQuery>;
+  let attemptsQuery: ReturnType<typeof createQuery>;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -109,7 +110,10 @@ describe('secure orders endpoints', () => {
 
     profileQuery = createQuery({ data: { id: 'user-1', role: 'CUSTOMER', is_active: true }, error: null });
     ordersQuery = createQuery({ data: [], error: null });
-    (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles' ? profileQuery : ordersQuery);
+    attemptsQuery = createQuery({ data: [], error: null });
+    (supabaseAdmin as any).from = vi.fn((table: string) => (
+      table === 'profiles' ? profileQuery : table === 'orders' ? ordersQuery : attemptsQuery
+    ));
     scopedClientMocks.createClient.mockReturnValue({
       from: vi.fn(() => ordersQuery),
     });
@@ -357,9 +361,12 @@ describe('secure orders endpoints', () => {
   });
 
   it('cancels only an owned pending order through the backend RPC', async () => {
-    (supabaseAdmin as any).from = vi.fn((table: string) => table === 'profiles'
-      ? profileQuery
-      : createQuery({ data: { id: orderId, user_id: 'user-1', status: 'pending_payment' }, error: null }));
+    const ownedOrderQuery = createQuery({
+      data: { id: orderId, user_id: 'user-1', status: 'pending_payment' }, error: null,
+    });
+    (supabaseAdmin as any).from = vi.fn((table: string) => (
+      table === 'profiles' ? profileQuery : table === 'orders' ? ownedOrderQuery : attemptsQuery
+    ));
     (supabaseAdmin as any).rpc.mockResolvedValueOnce({
       data: { id: orderId, status: 'cancelled' },
       error: null,
@@ -372,7 +379,11 @@ describe('secure orders endpoints', () => {
       query: { id: orderId, action: 'cancel' },
     }, res);
 
-    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith('cancel_pending_order', { p_order_id: orderId });
+    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith('cancel_pending_order', {
+      p_order_id: orderId,
+      p_user_id: 'user-1',
+      p_provider_verifications: [],
+    });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).data.order).toEqual({ id: orderId, status: 'cancelled' });
   });

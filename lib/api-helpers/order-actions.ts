@@ -198,6 +198,202 @@ function respondWithTemporaryPaymentError(res: any) {
   return jsonError(res, 503, 'No fue posible confirmar el inicio del pago. Intenta más tarde.');
 }
 
+const MAX_CANCELLATION_PROVIDER_PAGES = 100;
+const MAX_CANCELLATION_PROVIDER_PAGE_BYTES = 262_144;
+const CANCELLATION_PROVIDER_TIMEOUT_MS = 6000;
+
+async function fetchCancellationProviderResponse(url: string, init: RequestInit) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), CANCELLATION_PROVIDER_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal, redirect: 'error' });
+    const body = await response.text();
+    if (Buffer.byteLength(body, 'utf8') > MAX_CANCELLATION_PROVIDER_PAGE_BYTES) return null;
+    let payload: any = null;
+    if (body) {
+      try { payload = JSON.parse(body); } catch { return null; }
+    }
+    return { response, payload };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+type CancellationProviderResult =
+  | { status: 'verified'; verification: Record<string, unknown> }
+  | { status: 'active' | 'payment_in_progress' | 'payment_approved' | 'unknown' };
+
+async function disableAndVerifyPaymentLink(
+  attempt: Record<string, any>,
+  wompiConfig: ReturnType<typeof getWompiRuntimeConfig>,
+): Promise<CancellationProviderResult> {
+  const providerSessionId = attempt.provider_session_id;
+  if (typeof providerSessionId !== 'string' || !providerSessionIdPattern.test(providerSessionId)
+      || attempt.provider_session_type !== 'payment_link'
+      || typeof attempt.reference !== 'string'
+      || typeof attempt.session_created_at !== 'string'
+      || !Number.isFinite(Date.parse(attempt.session_created_at))) {
+    return { status: 'unknown' };
+  }
+
+  const linkUrl = `${wompiConfig.apiBaseUrl}/payment_links/${encodeURIComponent(providerSessionId)}`;
+  const headers = {
+    Authorization: `Bearer ${wompiConfig.privateKey}`,
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  const deactivation = await fetchCancellationProviderResponse(linkUrl, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ active: false }),
+  });
+  if (!deactivation?.response.ok) return { status: 'unknown' };
+
+  const verifyLink = async () => {
+    const result = await fetchCancellationProviderResponse(linkUrl, { method: 'GET', headers });
+    if (!result?.response.ok) return null;
+    const link = result.payload?.data;
+    if (link?.id !== providerSessionId || typeof link.active !== 'boolean') return null;
+    return link.active as boolean;
+  };
+
+  const activeAfterDeactivation = await verifyLink();
+  if (activeAfterDeactivation === null) return { status: 'unknown' };
+  if (activeAfterDeactivation) return { status: 'active' };
+
+  const sessionCreatedAt = new Date(attempt.session_created_at);
+  const fromDate = sessionCreatedAt.toISOString().slice(0, 10);
+  const untilDate = new Date().toISOString().slice(0, 10);
+  const pageSize = 100;
+  let totalPages: number | null = null;
+  let page = 1;
+
+  while (page <= (totalPages ?? 1)) {
+    const query = new URLSearchParams({
+      from_date: fromDate,
+      until_date: untilDate,
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    const result = await fetchCancellationProviderResponse(
+      `${wompiConfig.apiBaseUrl}/transactions?${query}`,
+      { method: 'GET', headers },
+    );
+    if (!result?.response.ok || !Array.isArray(result.payload?.data)) return { status: 'unknown' };
+    const reportedPages = result.payload?.meta?.pagination?.total_pages;
+    if (!Number.isSafeInteger(reportedPages) || reportedPages < 1
+        || reportedPages > MAX_CANCELLATION_PROVIDER_PAGES) return { status: 'unknown' };
+    if (totalPages !== null && totalPages !== reportedPages) return { status: 'unknown' };
+    totalPages = reportedPages;
+
+    for (const transaction of result.payload.data) {
+      if (transaction?.payment_link_id !== providerSessionId) continue;
+      if (transaction.currency !== 'COP'
+          || transaction.amount_in_cents !== Math.round(Number(attempt.expected_amount) * 100)) {
+        return { status: 'unknown' };
+      }
+      if (transaction.status === 'APPROVED') return { status: 'payment_approved' };
+      if (transaction.status === 'PENDING') return { status: 'payment_in_progress' };
+      if (!['DECLINED', 'ERROR', 'VOIDED'].includes(transaction.status)) return { status: 'unknown' };
+    }
+
+    page += 1;
+  }
+
+  const activeAfterTransactionScan = await verifyLink();
+  if (activeAfterTransactionScan === null || activeAfterTransactionScan) return { status: 'unknown' };
+
+  return {
+    status: 'verified',
+    verification: {
+      provider_session_id: providerSessionId,
+      reference: attempt.reference,
+      link_active: false,
+      transactions_terminal: true,
+      verified_at: new Date().toISOString(),
+    },
+  };
+}
+
+export async function handleOrderCancellation(
+  res: any,
+  userId: string,
+  orderId: string,
+) {
+  if (!supabaseAdmin) return jsonError(res, 503, 'El servicio de pedidos no está disponible.');
+
+  const { data: order, error: orderError } = await supabaseAdmin
+    .from('orders')
+    .select('id,user_id,status')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (orderError) return respondWithOrderError(res, 'Read order before cancellation failed', orderError);
+  if (!order || order.user_id !== userId) return jsonError(res, 404, 'Pedido no encontrado.');
+  if (order.status !== 'pending_payment' && order.status !== 'cancelled') {
+    return jsonError(res, 409, 'El pedido ya no está pendiente y no puede cancelarse.');
+  }
+
+  const { data: attempts, error: attemptsError } = await supabaseAdmin
+    .from('payment_attempts')
+    .select('reference,status,session_state,session_created_at,expected_amount,transaction_id,provider_session_id,provider_session_type')
+    .eq('order_id', orderId)
+    .order('attempt_number', { ascending: true })
+    .order('id', { ascending: true });
+  if (attemptsError) return respondWithOrderError(res, 'Read payment attempts before cancellation failed', attemptsError);
+
+  const providerVerifications: Record<string, unknown>[] = [];
+  if (order.status !== 'cancelled') {
+    const linkedAttempts = (attempts ?? []).filter((attempt: Record<string, any>) => attempt.provider_session_id !== null);
+    if (linkedAttempts.length > 0) {
+      let wompiConfig: ReturnType<typeof getWompiRuntimeConfig>;
+      try {
+        wompiConfig = getWompiRuntimeConfig();
+      } catch {
+        return jsonError(res, 503, 'No fue posible verificar el estado del enlace de pago.');
+      }
+
+      for (const attempt of linkedAttempts) {
+        const verification = await disableAndVerifyPaymentLink(attempt, wompiConfig);
+        if (verification.status === 'active') return jsonError(res, 409, 'El enlace de pago sigue activo.');
+        if (verification.status === 'payment_approved') return jsonError(res, 409, 'El pago ya fue aprobado.');
+        if (verification.status === 'payment_in_progress') return jsonError(res, 409, 'Hay una transacción de pago en curso.');
+        if (verification.status !== 'verified') return jsonError(res, 503, 'No fue posible verificar completamente el enlace de pago.');
+        providerVerifications.push(verification.verification);
+      }
+    }
+  }
+
+  const { data, error } = await supabaseAdmin.rpc('cancel_pending_order', {
+    p_order_id: orderId,
+    p_user_id: userId,
+    p_provider_verifications: providerVerifications,
+  });
+  if (error) return respondWithOrderError(res, 'Cancel pending order failed', error);
+
+  const status = data && typeof data === 'object' ? (data as any).status : null;
+  if (status === 'not_found_or_not_owned') return jsonError(res, 404, 'Pedido no encontrado.');
+  if (status && status !== 'cancelled') {
+    const messages: Record<string, string> = {
+      payment_approved: 'El pago ya fue aprobado.',
+      payment_link_active: 'El enlace de pago sigue activo.',
+      payment_link_unknown: 'No fue posible confirmar el estado del enlace de pago.',
+      state_conflict: 'El pedido ya no está pendiente y no puede cancelarse.',
+    };
+    return jsonError(res, status === 'payment_link_unknown' ? 503 : 409, messages[status] ?? 'No se pudo cancelar el pedido.');
+  }
+  if (status !== 'cancelled') {
+    console.error('Pending order cancellation RPC returned an unexpected result.');
+    return jsonError(res, 500, 'No se confirmó la cancelación del pedido.');
+  }
+
+  return jsonResponse(res, {
+    ok: true,
+    data: { order: { id: orderId, status: 'cancelled' } },
+  });
+}
+
 export async function handlePaymentSession(req: any, res: any) {
   if (req.method !== 'POST') {
     return jsonError(res, 405, 'Método no permitido.');
@@ -419,6 +615,7 @@ export async function handlePaymentSession(req: any, res: any) {
       body: JSON.stringify({
         name: 'Pago de pedido',
         description: 'Pago de pedido Urban Sport Store',
+        reference: attemptReference,
         single_use: true,
         collect_shipping: false,
         amount_in_cents: Math.round(amount * 100),
