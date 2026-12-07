@@ -15,6 +15,7 @@ api/admin/categories/**
 api/admin/dashboard.ts
 api/admin/home-content.ts
 api/orders/**/cancel.ts
+api/shipping/**
 api/test/**
 api/index.ts
 
