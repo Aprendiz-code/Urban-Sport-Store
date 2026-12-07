@@ -93,7 +93,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
     }
 
     const module = await import('./orders/[id].ts');
-    req.query = mergeRouteIdQuery(req.query, paymentSessionMatch[1]);
+    req.query = { ...(req.query ?? {}), id: paymentSessionMatch[1], action: 'payment-session' };
     return module.default(req, res);
   }
 
@@ -134,8 +134,24 @@ export default async function handler(req: any, res: any) {
 
   try {
     await resolveRoute(req as RoutedRequest, res);
-  } catch {
-    console.error('Unhandled API request error.');
+  } catch (error) {
+    const secrets = [
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      process.env.SUPABASE_ANON_KEY,
+      process.env.STAGING_TEST_USER_ACCESS_TOKEN,
+    ].filter((value): value is string => Boolean(value));
+    const redact = (value: string) => secrets.reduce(
+      (sanitized, secret) => sanitized.replaceAll(secret, '[REDACTED]'),
+      value.replace(/eyJ[A-Za-z0-9._-]+|sb_secret_\S+|sb_publishable_\S+/g, '[REDACTED]'),
+    );
+    const details = error instanceof Error
+      ? { name: error.name, message: error.message, stack: error.stack ?? '' }
+      : { name: typeof error, message: String(error), stack: '' };
+    console.error('Unhandled API request error.', {
+      name: redact(details.name),
+      message: redact(details.message),
+      stack: redact(details.stack),
+    });
     jsonError(res, 500, 'Internal server error');
   }
 }
