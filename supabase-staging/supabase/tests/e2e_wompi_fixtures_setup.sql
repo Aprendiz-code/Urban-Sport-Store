@@ -58,8 +58,8 @@ BEGIN
     '[]'::jsonb,
     true,
     1000,
-    20,
-    20,
+    10,
+    10,
     10,
     100000,
     1
@@ -75,10 +75,10 @@ BEGIN
     v_rate_id,
     'coordinadora',
     '11001000', 'Bogota', 'Cundinamarca',
-    '11001000', 'Bogota', 'Cundinamarca',
+    '11001000', 'Bogotá, D.C.', 'Bogotá, D.C.',
     'Local',
-    1000, 2000, 9000,
-    'percentage', 1, 'declared_value', 'exact', 'unspecified',
+    1000, 2000, 8474,
+    'fixed', 0, 'declared_value', 'exact', 'unspecified',
     1, DATE '2026-12-01', DATE '2026-12-31', true
   ) RETURNING * INTO v_rate;
 

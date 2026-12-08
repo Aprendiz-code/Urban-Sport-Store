@@ -14,8 +14,8 @@ BEGIN
       WHERE id = v_product AND category_id = v_category
         AND sku = 'e2e-WOMPI-SANDBOX-001' AND is_active
         AND shipping_weight_grams = 1000
-        AND shipping_length_cm = 20
-        AND shipping_width_cm = 20
+        AND shipping_length_cm = 10
+        AND shipping_width_cm = 10
         AND shipping_height_cm = 10
         AND shipping_declared_value_cop = 100000
         AND shipping_units_per_guide = 1) <> 1 THEN
@@ -25,7 +25,9 @@ BEGIN
   IF (SELECT count(*) FROM public.shipping_rates
       WHERE id = v_rate AND carrier = 'coordinadora'
         AND origin_code = '11001000' AND destination_code = '11001000'
+        AND destination_city = 'Bogotá, D.C.' AND destination_department = 'Bogotá, D.C.'
         AND min_billable_weight_grams = 1000 AND max_billable_weight_grams = 2000
+        AND base_rate_cop = 8474 AND handling_type = 'fixed' AND handling_value = 0
         AND valid_from <= CURRENT_DATE AND valid_until >= CURRENT_DATE AND is_active) <> 1 THEN
     RAISE EXCEPTION 'Expected one active, currently valid e2e_ shipping rate';
   END IF;
