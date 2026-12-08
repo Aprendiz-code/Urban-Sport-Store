@@ -232,10 +232,12 @@ describe('pending order cancellation endpoint', () => {
       'verify_link_after_scan',
     ]);
     for (const fields of stageLogs) {
-      expect(Object.keys(fields).sort()).toEqual([
+      const expectedKeys = [
         'attempt_id', 'duration_ms', 'http_status', 'link_id',
         'order_id', 'provider_error_code', 'stage', 'validation_failure',
-      ]);
+      ];
+      if (fields.stage === 'list_transactions') expectedKeys.push('pagination_shape');
+      expect(Object.keys(fields).sort()).toEqual(expectedKeys.sort());
       expect(fields).toMatchObject({
         http_status: 200,
         provider_error_code: null,
@@ -246,6 +248,8 @@ describe('pending order cancellation endpoint', () => {
       });
       expect(fields.duration_ms).toEqual(expect.any(Number));
     }
+    expect(stageLogs.find((fields) => fields.stage === 'list_transactions'))
+      .toMatchObject({ pagination_shape: 'valid' });
   });
 
   it('does not call the RPC when Wompi still reports an active Payment Link', async () => {

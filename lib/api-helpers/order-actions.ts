@@ -206,6 +206,7 @@ type CancellationProviderDiagnostics = {
   http_status: number | null;
   provider_error_code: string | null;
   validation_failure: string | null;
+  pagination_shape: PaginationShape | null;
 };
 
 type CancellationProviderStage =
@@ -214,8 +215,37 @@ type CancellationProviderStage =
   | 'list_transactions'
   | 'verify_link_after_scan';
 
+type PaginationShape =
+  | 'missing_meta'
+  | 'missing_pagination'
+  | 'missing_total_pages'
+  | 'total_pages_not_integer'
+  | 'total_pages_out_of_range'
+  | 'valid';
+
+function getTransactionPaginationShape(payload: unknown): PaginationShape {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'missing_meta';
+  const meta = (payload as Record<string, unknown>).meta;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return 'missing_meta';
+  const pagination = (meta as Record<string, unknown>).pagination;
+  if (!pagination || typeof pagination !== 'object' || Array.isArray(pagination)) return 'missing_pagination';
+  if (!Object.hasOwn(pagination, 'total_pages')) return 'missing_total_pages';
+
+  const totalPages = (pagination as Record<string, unknown>).total_pages;
+  if (!Number.isSafeInteger(totalPages)) return 'total_pages_not_integer';
+  if ((totalPages as number) < 1 || (totalPages as number) > MAX_CANCELLATION_PROVIDER_PAGES) {
+    return 'total_pages_out_of_range';
+  }
+  return 'valid';
+}
+
 function createCancellationProviderDiagnostics(): CancellationProviderDiagnostics {
-  return { http_status: null, provider_error_code: null, validation_failure: null };
+  return {
+    http_status: null,
+    provider_error_code: null,
+    validation_failure: null,
+    pagination_shape: null,
+  };
 }
 
 function logCancellationProviderStage(
@@ -240,6 +270,9 @@ function logCancellationProviderStage(
     order_id: orderUuidPattern.test(orderId) ? orderId : null,
     attempt_id: typeof attemptId === 'string' && orderUuidPattern.test(attemptId) ? attemptId : null,
     duration_ms: Math.max(0, Date.now() - startedAt),
+    ...(stage === 'list_transactions' && diagnostics.pagination_shape
+      ? { pagination_shape: diagnostics.pagination_shape }
+      : {}),
   };
   if (validationFailure) console.warn('wompi_cancellation_guardrail', fields);
   else console.info('wompi_cancellation_guardrail', fields);
@@ -361,6 +394,7 @@ async function disableAndVerifyPaymentLink(
       { method: 'GET', headers },
       transactionDiagnostics,
     );
+    if (result) transactionDiagnostics.pagination_shape = getTransactionPaginationShape(result.payload);
     if (!result?.response.ok || !Array.isArray(result.payload?.data)) {
       if (result && !Array.isArray(result.payload?.data)) transactionDiagnostics.validation_failure = 'transactions_response_invalid';
       logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
