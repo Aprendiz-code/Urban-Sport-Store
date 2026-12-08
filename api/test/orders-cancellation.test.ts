@@ -193,12 +193,21 @@ describe('pending order cancellation endpoint', () => {
     vi.stubEnv('WOMPI_API_BASE_URL', 'https://sandbox.wompi.co/v1');
     vi.stubEnv('WOMPI_PUBLIC_KEY', 'pub_test_unit');
     vi.stubEnv('WOMPI_PRIVATE_KEY', 'prv_test_unit');
+    const transactionPageResponse = (page: number, start: number, count: number) => new Response(JSON.stringify({
+      data: Array.from({ length: count }, (_, index) => ({
+        id: `transaction-${start + index}`,
+        payment_link_id: 'link-test-123',
+        status: 'DECLINED',
+        currency: 'COP',
+        amount_in_cents: 100000,
+      })),
+      meta: { page, page_size: 100, total_results: 101 },
+    }), { status: 200 });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('{}', { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'link-test-123', active: false } }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        data: [], meta: { pagination: { total_pages: 1 } },
-      }), { status: 200 }))
+      .mockResolvedValueOnce(transactionPageResponse(1, 0, 100))
+      .mockResolvedValueOnce(transactionPageResponse(2, 100, 1))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'link-test-123', active: false } }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const stageLogger = vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -209,10 +218,12 @@ describe('pending order cancellation endpoint', () => {
     const res = makeResponse();
     await handler(makeRequest(), res);
 
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(fetchMock.mock.calls[0][0]).toBe('https://sandbox.wompi.co/v1/payment_links/link-test-123');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ active: false });
     expect(String(fetchMock.mock.calls[2][0])).toContain('/transactions?');
+    expect(new URL(String(fetchMock.mock.calls[2][0])).searchParams.get('page')).toBe('1');
+    expect(new URL(String(fetchMock.mock.calls[3][0])).searchParams.get('page')).toBe('2');
     expect(supabaseAdmin!.rpc).toHaveBeenCalledWith('cancel_pending_order', expect.objectContaining({
       p_order_id: orderId,
       p_user_id: userId,
@@ -255,7 +266,7 @@ describe('pending order cancellation endpoint', () => {
         pagination_shape: 'valid',
         pagination_keys: {
           root: ['data', 'meta'],
-          meta: ['pagination'],
+          meta: ['page', 'page_size', 'total_results'],
         },
       });
   });
@@ -293,7 +304,7 @@ describe('pending order cancellation endpoint', () => {
           currency: 'COP',
           amount_in_cents: 100000,
         }],
-        meta: { pagination: { total_pages: 1 } },
+        meta: { page: 1, page_size: 100, total_results: 1 },
       }), { status: 200 })));
 
     const res = makeResponse();

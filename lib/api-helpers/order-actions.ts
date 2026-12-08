@@ -223,26 +223,43 @@ type CancellationProviderStage =
 
 type PaginationShape =
   | 'missing_meta'
-  | 'missing_pagination'
-  | 'missing_total_pages'
-  | 'total_pages_not_integer'
+  | 'missing_page_size'
+  | 'missing_total_results'
+  | 'page_size_not_integer'
+  | 'total_results_not_integer'
+  | 'pagination_values_not_positive'
   | 'total_pages_out_of_range'
   | 'valid';
 
-function getTransactionPaginationShape(payload: unknown): PaginationShape {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'missing_meta';
-  const meta = (payload as Record<string, unknown>).meta;
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return 'missing_meta';
-  const pagination = (meta as Record<string, unknown>).pagination;
-  if (!pagination || typeof pagination !== 'object' || Array.isArray(pagination)) return 'missing_pagination';
-  if (!Object.hasOwn(pagination, 'total_pages')) return 'missing_total_pages';
+type TransactionPagination = {
+  shape: PaginationShape;
+  totalPages: number | null;
+};
 
-  const totalPages = (pagination as Record<string, unknown>).total_pages;
-  if (!Number.isSafeInteger(totalPages)) return 'total_pages_not_integer';
-  if ((totalPages as number) < 1 || (totalPages as number) > MAX_CANCELLATION_PROVIDER_PAGES) {
-    return 'total_pages_out_of_range';
+function getTransactionPagination(payload: unknown): TransactionPagination {
+  const invalid = (shape: PaginationShape): TransactionPagination => ({ shape, totalPages: null });
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return invalid('missing_meta');
+  const meta = (payload as Record<string, unknown>).meta;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return invalid('missing_meta');
+  const metadata = meta as Record<string, unknown>;
+  if (!Object.hasOwn(metadata, 'page_size')) return invalid('missing_page_size');
+  if (!Object.hasOwn(metadata, 'total_results')) return invalid('missing_total_results');
+
+  const pageSize = metadata.page_size;
+  const totalResults = metadata.total_results;
+  if (!Number.isSafeInteger(pageSize)) return invalid('page_size_not_integer');
+  if (!Number.isSafeInteger(totalResults)) return invalid('total_results_not_integer');
+  if ((pageSize as number) <= 0 || (totalResults as number) <= 0) {
+    return invalid('pagination_values_not_positive');
   }
-  return 'valid';
+
+  const totalPages = Math.ceil((totalResults as number) / (pageSize as number));
+  if (!Number.isSafeInteger(totalPages)
+      || totalPages < 1
+      || totalPages > MAX_CANCELLATION_PROVIDER_PAGES) {
+    return invalid('total_pages_out_of_range');
+  }
+  return { shape: 'valid', totalPages };
 }
 
 function getTransactionPaginationKeys(payload: unknown): PaginationKeys {
@@ -418,8 +435,9 @@ async function disableAndVerifyPaymentLink(
       { method: 'GET', headers },
       transactionDiagnostics,
     );
-    if (result) {
-      transactionDiagnostics.pagination_shape = getTransactionPaginationShape(result.payload);
+    const pagination = result ? getTransactionPagination(result.payload) : null;
+    if (result && pagination) {
+      transactionDiagnostics.pagination_shape = pagination.shape;
       transactionDiagnostics.pagination_keys = getTransactionPaginationKeys(result.payload);
     }
     if (!result?.response.ok || !Array.isArray(result.payload?.data)) {
@@ -427,13 +445,12 @@ async function disableAndVerifyPaymentLink(
       logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
       return { status: 'unknown' };
     }
-    const reportedPages = result.payload?.meta?.pagination?.total_pages;
-    if (!Number.isSafeInteger(reportedPages) || reportedPages < 1
-        || reportedPages > MAX_CANCELLATION_PROVIDER_PAGES) {
+    if (!pagination || pagination.shape !== 'valid' || pagination.totalPages === null) {
       transactionDiagnostics.validation_failure = 'pagination_invalid';
       logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
       return { status: 'unknown' };
     }
+    const reportedPages = pagination.totalPages;
     if (totalPages !== null && totalPages !== reportedPages) {
       transactionDiagnostics.validation_failure = 'pagination_changed';
       logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
