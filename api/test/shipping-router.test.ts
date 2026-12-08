@@ -62,17 +62,23 @@ describe('GET/POST /api/shipping router', () => {
 
 describe('shipping Vercel rewrites', () => {
   it.each([
-    ['destinations', '/api/shipping/destinations'],
-    ['estimate', '/api/shipping/estimate'],
-    ['quotes', '/api/shipping/quotes'],
-    ['rates', '/api/shipping/rates'],
-  ])('preserves the %s public path through the consolidated handler', async (resource, source) => {
+    ['destinations', '/api/shipping/destinations', '/api/shipping?resource=destinations'],
+    ['quotes', '/api/shipping/quotes', '/api/shipping?resource=quotes'],
+    ['rates', '/api/shipping/rates', '/api/shipping?resource=rates'],
+  ])('preserves the %s public path through the consolidated handler', async (resource, source, destination) => {
+    const { readFileSync } = await import('node:fs');
+    const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
+
+    expect(config.rewrites).toContainEqual({ source, destination });
+  });
+
+  it('preserves the estimate public path through the quotes handler', async () => {
     const { readFileSync } = await import('node:fs');
     const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
 
     expect(config.rewrites).toContainEqual({
-      source,
-      destination: `/api/shipping?resource=${resource}`,
+      source: '/api/shipping/estimate',
+      destination: '/api/shipping/quotes?resource=estimate',
     });
   });
 });

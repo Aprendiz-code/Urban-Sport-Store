@@ -18,6 +18,7 @@ api/orders/**/cancel.ts
 api/shipping/**
 api/test/**
 api/index.ts
+api/shipping/estimate.ts
 
 # Exclude legacy build outputs and local metadata.
 api/dist/**
