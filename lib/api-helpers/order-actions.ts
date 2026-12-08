@@ -202,19 +202,75 @@ const MAX_CANCELLATION_PROVIDER_PAGES = 100;
 const MAX_CANCELLATION_PROVIDER_PAGE_BYTES = 262_144;
 const CANCELLATION_PROVIDER_TIMEOUT_MS = 6000;
 
-async function fetchCancellationProviderResponse(url: string, init: RequestInit) {
+type CancellationProviderDiagnostics = {
+  http_status: number | null;
+  provider_error_code: string | null;
+  validation_failure: string | null;
+};
+
+type CancellationProviderStage =
+  | 'deactivate_link'
+  | 'verify_link_before_scan'
+  | 'list_transactions'
+  | 'verify_link_after_scan';
+
+function createCancellationProviderDiagnostics(): CancellationProviderDiagnostics {
+  return { http_status: null, provider_error_code: null, validation_failure: null };
+}
+
+function logCancellationProviderStage(
+  stage: CancellationProviderStage,
+  startedAt: number,
+  orderId: string,
+  attemptId: unknown,
+  linkId: unknown,
+  diagnostics: CancellationProviderDiagnostics,
+) {
+  const validationFailure = diagnostics.validation_failure
+    ?? (diagnostics.http_status !== null
+      && (diagnostics.http_status < 200 || diagnostics.http_status >= 300)
+      ? 'provider_http_error'
+      : null);
+  const fields = {
+    stage,
+    http_status: diagnostics.http_status,
+    provider_error_code: diagnostics.provider_error_code,
+    validation_failure: validationFailure,
+    link_id: typeof linkId === 'string' && providerSessionIdPattern.test(linkId) ? linkId : null,
+    order_id: orderUuidPattern.test(orderId) ? orderId : null,
+    attempt_id: typeof attemptId === 'string' && orderUuidPattern.test(attemptId) ? attemptId : null,
+    duration_ms: Math.max(0, Date.now() - startedAt),
+  };
+  if (validationFailure) console.warn('wompi_cancellation_guardrail', fields);
+  else console.info('wompi_cancellation_guardrail', fields);
+}
+
+async function fetchCancellationProviderResponse(
+  url: string,
+  init: RequestInit,
+  diagnostics: CancellationProviderDiagnostics,
+) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), CANCELLATION_PROVIDER_TIMEOUT_MS);
   try {
     const response = await fetch(url, { ...init, signal: controller.signal, redirect: 'error' });
+    diagnostics.http_status = response.status;
     const body = await response.text();
-    if (Buffer.byteLength(body, 'utf8') > MAX_CANCELLATION_PROVIDER_PAGE_BYTES) return null;
+    if (Buffer.byteLength(body, 'utf8') > MAX_CANCELLATION_PROVIDER_PAGE_BYTES) {
+      diagnostics.validation_failure = 'response_too_large';
+      return null;
+    }
     let payload: any = null;
     if (body) {
-      try { payload = JSON.parse(body); } catch { return null; }
+      try { payload = JSON.parse(body); } catch {
+        diagnostics.validation_failure = 'invalid_json';
+        return null;
+      }
     }
+    diagnostics.provider_error_code = getSafeWompiProviderErrorCode(payload) ?? null;
     return { response, payload };
   } catch {
+    diagnostics.validation_failure = 'request_failed_or_timeout';
     return null;
   } finally {
     clearTimeout(timeout);
@@ -228,13 +284,19 @@ type CancellationProviderResult =
 async function disableAndVerifyPaymentLink(
   attempt: Record<string, any>,
   wompiConfig: ReturnType<typeof getWompiRuntimeConfig>,
+  orderId: string,
 ): Promise<CancellationProviderResult> {
+  const startedAt = Date.now();
+  const attemptId = attempt.id;
   const providerSessionId = attempt.provider_session_id;
   if (typeof providerSessionId !== 'string' || !providerSessionIdPattern.test(providerSessionId)
       || attempt.provider_session_type !== 'payment_link'
       || typeof attempt.reference !== 'string'
       || typeof attempt.session_created_at !== 'string'
       || !Number.isFinite(Date.parse(attempt.session_created_at))) {
+    const diagnostics = createCancellationProviderDiagnostics();
+    diagnostics.validation_failure = 'attempt_metadata_invalid';
+    logCancellationProviderStage('deactivate_link', startedAt, orderId, attemptId, providerSessionId, diagnostics);
     return { status: 'unknown' };
   }
 
@@ -244,22 +306,36 @@ async function disableAndVerifyPaymentLink(
     Accept: 'application/json',
     'Content-Type': 'application/json',
   };
+  const deactivationStartedAt = Date.now();
+  const deactivationDiagnostics = createCancellationProviderDiagnostics();
   const deactivation = await fetchCancellationProviderResponse(linkUrl, {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ active: false }),
-  });
+  }, deactivationDiagnostics);
+  logCancellationProviderStage('deactivate_link', deactivationStartedAt, orderId, attemptId, providerSessionId, deactivationDiagnostics);
   if (!deactivation?.response.ok) return { status: 'unknown' };
 
-  const verifyLink = async () => {
-    const result = await fetchCancellationProviderResponse(linkUrl, { method: 'GET', headers });
-    if (!result?.response.ok) return null;
+  const verifyLink = async (stage: 'verify_link_before_scan' | 'verify_link_after_scan') => {
+    const startedAt = Date.now();
+    const diagnostics = createCancellationProviderDiagnostics();
+    const result = await fetchCancellationProviderResponse(linkUrl, { method: 'GET', headers }, diagnostics);
+    if (!result?.response.ok) {
+      logCancellationProviderStage(stage, startedAt, orderId, attemptId, providerSessionId, diagnostics);
+      return null;
+    }
     const link = result.payload?.data;
-    if (link?.id !== providerSessionId || typeof link.active !== 'boolean') return null;
+    if (link?.id !== providerSessionId || typeof link.active !== 'boolean') {
+      diagnostics.validation_failure = 'link_response_invalid';
+      logCancellationProviderStage(stage, startedAt, orderId, attemptId, providerSessionId, diagnostics);
+      return null;
+    }
+    if (link.active) diagnostics.validation_failure = 'link_still_active';
+    logCancellationProviderStage(stage, startedAt, orderId, attemptId, providerSessionId, diagnostics);
     return link.active as boolean;
   };
 
-  const activeAfterDeactivation = await verifyLink();
+  const activeAfterDeactivation = await verifyLink('verify_link_before_scan');
   if (activeAfterDeactivation === null) return { status: 'unknown' };
   if (activeAfterDeactivation) return { status: 'active' };
 
@@ -269,6 +345,8 @@ async function disableAndVerifyPaymentLink(
   const pageSize = 100;
   let totalPages: number | null = null;
   let page = 1;
+  const transactionScanStartedAt = Date.now();
+  let transactionDiagnostics = createCancellationProviderDiagnostics();
 
   while (page <= (totalPages ?? 1)) {
     const query = new URLSearchParams({
@@ -277,32 +355,61 @@ async function disableAndVerifyPaymentLink(
       page: String(page),
       page_size: String(pageSize),
     });
+    transactionDiagnostics = createCancellationProviderDiagnostics();
     const result = await fetchCancellationProviderResponse(
       `${wompiConfig.apiBaseUrl}/transactions?${query}`,
       { method: 'GET', headers },
+      transactionDiagnostics,
     );
-    if (!result?.response.ok || !Array.isArray(result.payload?.data)) return { status: 'unknown' };
+    if (!result?.response.ok || !Array.isArray(result.payload?.data)) {
+      if (result && !Array.isArray(result.payload?.data)) transactionDiagnostics.validation_failure = 'transactions_response_invalid';
+      logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+      return { status: 'unknown' };
+    }
     const reportedPages = result.payload?.meta?.pagination?.total_pages;
     if (!Number.isSafeInteger(reportedPages) || reportedPages < 1
-        || reportedPages > MAX_CANCELLATION_PROVIDER_PAGES) return { status: 'unknown' };
-    if (totalPages !== null && totalPages !== reportedPages) return { status: 'unknown' };
+        || reportedPages > MAX_CANCELLATION_PROVIDER_PAGES) {
+      transactionDiagnostics.validation_failure = 'pagination_invalid';
+      logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+      return { status: 'unknown' };
+    }
+    if (totalPages !== null && totalPages !== reportedPages) {
+      transactionDiagnostics.validation_failure = 'pagination_changed';
+      logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+      return { status: 'unknown' };
+    }
     totalPages = reportedPages;
 
     for (const transaction of result.payload.data) {
       if (transaction?.payment_link_id !== providerSessionId) continue;
       if (transaction.currency !== 'COP'
           || transaction.amount_in_cents !== Math.round(Number(attempt.expected_amount) * 100)) {
+        transactionDiagnostics.validation_failure = 'transaction_amount_or_currency_mismatch';
+        logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
         return { status: 'unknown' };
       }
-      if (transaction.status === 'APPROVED') return { status: 'payment_approved' };
-      if (transaction.status === 'PENDING') return { status: 'payment_in_progress' };
-      if (!['DECLINED', 'ERROR', 'VOIDED'].includes(transaction.status)) return { status: 'unknown' };
+      if (transaction.status === 'APPROVED') {
+        transactionDiagnostics.validation_failure = 'approved_transaction_found';
+        logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+        return { status: 'payment_approved' };
+      }
+      if (transaction.status === 'PENDING') {
+        transactionDiagnostics.validation_failure = 'pending_transaction_found';
+        logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+        return { status: 'payment_in_progress' };
+      }
+      if (!['DECLINED', 'ERROR', 'VOIDED'].includes(transaction.status)) {
+        transactionDiagnostics.validation_failure = 'transaction_status_invalid';
+        logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+        return { status: 'unknown' };
+      }
     }
 
     page += 1;
   }
 
-  const activeAfterTransactionScan = await verifyLink();
+  logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
+  const activeAfterTransactionScan = await verifyLink('verify_link_after_scan');
   if (activeAfterTransactionScan === null || activeAfterTransactionScan) return { status: 'unknown' };
 
   return {
@@ -337,7 +444,7 @@ export async function handleOrderCancellation(
 
   const { data: attempts, error: attemptsError } = await supabaseAdmin
     .from('payment_attempts')
-    .select('reference,status,session_state,session_created_at,expected_amount,transaction_id,provider_session_id,provider_session_type')
+    .select('id,reference,status,session_state,session_created_at,expected_amount,transaction_id,provider_session_id,provider_session_type')
     .eq('order_id', orderId)
     .order('attempt_number', { ascending: true })
     .order('id', { ascending: true });
@@ -355,7 +462,7 @@ export async function handleOrderCancellation(
       }
 
       for (const attempt of linkedAttempts) {
-        const verification = await disableAndVerifyPaymentLink(attempt, wompiConfig);
+        const verification = await disableAndVerifyPaymentLink(attempt, wompiConfig, orderId);
         if (verification.status === 'active') return jsonError(res, 409, 'El enlace de pago sigue activo.');
         if (verification.status === 'payment_approved') return jsonError(res, 409, 'El pago ya fue aprobado.');
         if (verification.status === 'payment_in_progress') return jsonError(res, 409, 'Hay una transacción de pago en curso.');

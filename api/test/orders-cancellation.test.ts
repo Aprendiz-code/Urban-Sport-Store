@@ -48,6 +48,7 @@ describe('pending order cancellation endpoint', () => {
   let ordersQuery: ReturnType<typeof createQuery>;
   let attemptsQuery: ReturnType<typeof createQuery>;
   const providerAttempt = {
+    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
     reference: 'attempt-ref-1',
     status: 'created',
     session_state: 'ready',
@@ -200,6 +201,7 @@ describe('pending order cancellation endpoint', () => {
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'link-test-123', active: false } }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
+    const stageLogger = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     (supabaseAdmin!.rpc as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { status: 'cancelled', id: orderId, released_reservations: 0 }, error: null,
     });
@@ -222,6 +224,28 @@ describe('pending order cancellation endpoint', () => {
       })],
     }));
     expect(res.statusCode).toBe(200);
+    const stageLogs = stageLogger.mock.calls.map(([, fields]) => fields);
+    expect(stageLogs.map((fields) => fields.stage)).toEqual([
+      'deactivate_link',
+      'verify_link_before_scan',
+      'list_transactions',
+      'verify_link_after_scan',
+    ]);
+    for (const fields of stageLogs) {
+      expect(Object.keys(fields).sort()).toEqual([
+        'attempt_id', 'duration_ms', 'http_status', 'link_id',
+        'order_id', 'provider_error_code', 'stage', 'validation_failure',
+      ]);
+      expect(fields).toMatchObject({
+        http_status: 200,
+        provider_error_code: null,
+        validation_failure: null,
+        link_id: 'link-test-123',
+        order_id: orderId,
+        attempt_id: providerAttempt.id,
+      });
+      expect(fields.duration_ms).toEqual(expect.any(Number));
+    }
   });
 
   it('does not call the RPC when Wompi still reports an active Payment Link', async () => {
