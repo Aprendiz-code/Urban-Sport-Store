@@ -207,6 +207,12 @@ type CancellationProviderDiagnostics = {
   provider_error_code: string | null;
   validation_failure: string | null;
   pagination_shape: PaginationShape | null;
+  pagination_keys: PaginationKeys | null;
+};
+
+type PaginationKeys = {
+  root: string[];
+  meta: string[];
 };
 
 type CancellationProviderStage =
@@ -239,12 +245,27 @@ function getTransactionPaginationShape(payload: unknown): PaginationShape {
   return 'valid';
 }
 
+function getTransactionPaginationKeys(payload: unknown): PaginationKeys {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { root: [], meta: [] };
+  }
+  const root = payload as Record<string, unknown>;
+  const meta = root.meta;
+  return {
+    root: Object.keys(root).sort(),
+    meta: meta && typeof meta === 'object' && !Array.isArray(meta)
+      ? Object.keys(meta).sort()
+      : [],
+  };
+}
+
 function createCancellationProviderDiagnostics(): CancellationProviderDiagnostics {
   return {
     http_status: null,
     provider_error_code: null,
     validation_failure: null,
     pagination_shape: null,
+    pagination_keys: null,
   };
 }
 
@@ -272,6 +293,9 @@ function logCancellationProviderStage(
     duration_ms: Math.max(0, Date.now() - startedAt),
     ...(stage === 'list_transactions' && diagnostics.pagination_shape
       ? { pagination_shape: diagnostics.pagination_shape }
+      : {}),
+    ...(stage === 'list_transactions' && diagnostics.pagination_keys
+      ? { pagination_keys: diagnostics.pagination_keys }
       : {}),
   };
   if (validationFailure) console.warn('wompi_cancellation_guardrail', fields);
@@ -394,7 +418,10 @@ async function disableAndVerifyPaymentLink(
       { method: 'GET', headers },
       transactionDiagnostics,
     );
-    if (result) transactionDiagnostics.pagination_shape = getTransactionPaginationShape(result.payload);
+    if (result) {
+      transactionDiagnostics.pagination_shape = getTransactionPaginationShape(result.payload);
+      transactionDiagnostics.pagination_keys = getTransactionPaginationKeys(result.payload);
+    }
     if (!result?.response.ok || !Array.isArray(result.payload?.data)) {
       if (result && !Array.isArray(result.payload?.data)) transactionDiagnostics.validation_failure = 'transactions_response_invalid';
       logCancellationProviderStage('list_transactions', transactionScanStartedAt, orderId, attemptId, providerSessionId, transactionDiagnostics);
