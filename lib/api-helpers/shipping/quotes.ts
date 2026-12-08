@@ -68,19 +68,40 @@ export default async function handler(req: any, res: any) {
       0,
     );
     const packagingWeightGrams = result.calculation.desglose.pesoEmpaqueKg * 1000;
+    const today = now.toISOString().slice(0, 10);
+    const { data: rates, error: ratesError } = await supabaseAdmin
+      .from('shipping_rates')
+      .select('id,carrier,origin_code,origin_city,origin_department,destination_code,destination_city,destination_department,route_category,min_billable_weight_grams,max_billable_weight_grams,base_rate_cop,handling_type,handling_value,handling_basis,handling_rounding,estimated_delivery_business_days,valid_from,valid_until,is_active')
+      .eq('carrier', 'coordinadora')
+      .eq('origin_code', tarifasEnvio.origin.shippingCode)
+      .eq('destination_code', result.destination.code)
+      .eq('is_active', true)
+      .lte('valid_from', today)
+      .gte('valid_until', today)
+      .limit(1);
+    if (ratesError || !rates || rates.length !== 1) {
+      console.error('[Shipping Quote] Active shipping rate unavailable', { code: ratesError?.code ?? 'NO_ACTIVE_RATE' });
+      return jsonError(res, 503, 'No hay una tarifa de envío disponible para este destino.');
+    }
+    const rate = rates[0] as any;
     const rateSnapshot = {
-      pricingModel: 'urban_sport_store_tariffs_v1',
-      originCode: tarifasEnvio.origin.shippingCode,
-      originCity: tarifasEnvio.origin.municipality,
-      originDepartment: tarifasEnvio.origin.department,
-      destinationCode: result.destination.code,
-      destinationCity: result.destination.municipality,
-      destinationDepartment: result.destination.department,
-      zone: result.calculation.zona,
-      billableWeightKg: result.calculation.pesoFacturable,
-      baseRateCop,
-      insuranceCop,
-      estimatedDelivery: result.estimatedDelivery,
+      originCode: rate.origin_code,
+      originCity: rate.origin_city,
+      originDepartment: rate.origin_department,
+      destinationCode: rate.destination_code,
+      destinationCity: rate.destination_city,
+      destinationDepartment: rate.destination_department,
+      routeCategory: rate.route_category,
+      minBillableWeightGrams: Number(rate.min_billable_weight_grams),
+      maxBillableWeightGrams: Number(rate.max_billable_weight_grams),
+      baseRateCop: Number(rate.base_rate_cop),
+      handlingType: rate.handling_type,
+      handlingValue: Number(rate.handling_value),
+      handlingBasis: rate.handling_basis,
+      handlingRounding: rate.handling_rounding,
+      estimatedDeliveryBusinessDays: Number(rate.estimated_delivery_business_days),
+      validFrom: rate.valid_from,
+      validUntil: rate.valid_until,
     };
     const quoteSnapshot = {
       id: quoteId,
@@ -127,7 +148,7 @@ export default async function handler(req: any, res: any) {
       items_snapshot: itemsSnapshot,
       products_snapshot: productsSnapshot,
       subtotal_cop: result.subtotalCop,
-      rate_id: null,
+      rate_id: rate.id,
       rate_snapshot: rateSnapshot,
       quote_snapshot: quoteSnapshot,
       expires_at: expiresAt,

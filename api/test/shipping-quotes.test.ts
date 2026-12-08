@@ -78,6 +78,7 @@ function query(result: unknown) {
     eq: vi.fn((column: string, value: unknown) => { filters.push({ method: 'eq', column, value }); return builder; }),
     lte: vi.fn((column: string, value: unknown) => { filters.push({ method: 'lte', column, value }); return builder; }),
     gte: vi.fn((column: string, value: unknown) => { filters.push({ method: 'gte', column, value }); return builder; }),
+    limit: vi.fn((_count: number) => builder),
     in: vi.fn((column: string, value: unknown[]) => { filters.push({ method: 'in', column, value }); return builder; }),
     insert: vi.fn((row: unknown) => { mocks.insertedQuote = row; return builder; }),
     maybeSingle: vi.fn(() => Promise.resolve(filteredResult())),
@@ -108,6 +109,38 @@ beforeEach(() => {
     if (table === 'products') return query({ data: mocks.productRows, error: null });
     if (table === 'categories') return query({ data: mocks.categoryRows, error: null });
     if (table === 'shipping_quotes') return query({ data: null, error: null });
+    if (table === 'shipping_rates') return query({
+      data: [
+        {
+          id: 'e2e00000-0000-4000-8000-000000000003', carrier: 'coordinadora',
+          origin_code: '11001000', origin_city: 'Bogota', origin_department: 'Cundinamarca',
+          destination_code: '11001000', destination_city: 'Bogota', destination_department: 'Cundinamarca',
+          route_category: 'Local', min_billable_weight_grams: 1000, max_billable_weight_grams: 2000,
+          base_rate_cop: 8474, handling_type: 'percentage', handling_value: 1,
+          handling_basis: 'declared_value', handling_rounding: 'exact', estimated_delivery_business_days: 1,
+          valid_from: '2026-12-01', valid_until: '2099-12-31', is_active: true,
+        },
+        {
+          id: 'medellin-rate', carrier: 'coordinadora',
+          origin_code: '11001000', origin_city: 'Bogota', origin_department: 'Cundinamarca',
+          destination_code: '05001000', destination_city: 'Medellin', destination_department: 'Antioquia',
+          route_category: 'National 1', min_billable_weight_grams: 1000, max_billable_weight_grams: 5000,
+          base_rate_cop: 18012, handling_type: 'percentage', handling_value: 1,
+          handling_basis: 'declared_value', handling_rounding: 'exact', estimated_delivery_business_days: 3,
+          valid_from: '2026-12-01', valid_until: '2099-12-31', is_active: true,
+        },
+        {
+          id: 'other-rate', carrier: 'coordinadora',
+          origin_code: '11001000', origin_city: 'Bogota', origin_department: 'Cundinamarca',
+          destination_code: '66045000', destination_city: 'Apia', destination_department: 'Risaralda',
+          route_category: 'Other', min_billable_weight_grams: 1000, max_billable_weight_grams: 5000,
+          base_rate_cop: 28196, handling_type: 'percentage', handling_value: 1,
+          handling_basis: 'declared_value', handling_rounding: 'exact', estimated_delivery_business_days: 5,
+          valid_from: '2026-12-01', valid_until: '2099-12-31', is_active: true,
+        },
+      ],
+      error: null,
+    });
     throw new Error(`Unexpected table: ${table}`);
   });
 });
@@ -184,7 +217,7 @@ describe('POST /api/shipping/quotes', () => {
       carrier: 'coordinadora',
       currency: 'COP',
       amount_cop: 25161,
-      rate_id: null,
+      rate_id: 'medellin-rate',
       status: 'issued',
       address_snapshot: { ...requestBody.address, city: medellin.municipality, state: medellin.department },
       items_snapshot: [{ productId, quantity: 4 }],
