@@ -52,6 +52,12 @@ const productRow = {
   price: '30000',
   is_active: true,
   category_id: 'category-shoes',
+  shipping_weight_grams: 1000,
+  shipping_length_cm: 20,
+  shipping_width_cm: 20,
+  shipping_height_cm: 10,
+  shipping_declared_value_cop: 30000,
+  shipping_units_per_guide: 1,
 };
 
 function query(result: unknown) {
@@ -113,11 +119,11 @@ describe('POST /api/shipping/estimate', () => {
 
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).data.estimate).toMatchObject({
-      amountCop: 18112,
+      amountCop: 25161,
       subtotalCop: 120000,
       zone: 'NACIONAL_1',
-      billableWeightKg: 1,
-      baseRateCop: 18012,
+      billableWeightKg: 4,
+      baseRateCop: 25061,
       insuranceCop: 100,
     });
   });
@@ -163,11 +169,11 @@ describe('POST /api/shipping/quotes', () => {
       provider: 'coordinadora',
       calculatedBy: 'urban_sport_store',
       currency: 'COP',
-      amountCop: 18112,
+      amountCop: 25161,
       subtotalCop: 120000,
       zone: 'NACIONAL_1',
-      billableWeightKg: 1,
-      baseRateCop: 18012,
+      billableWeightKg: 4,
+      baseRateCop: 25061,
       insuranceCop: 100,
       coverage: { covered: true, originCode: '11001000', destinationCode: medellin.code },
       destination: medellin,
@@ -177,7 +183,7 @@ describe('POST /api/shipping/quotes', () => {
       user_id: 'user-1',
       carrier: 'coordinadora',
       currency: 'COP',
-      amount_cop: 18112,
+      amount_cop: 25161,
       rate_id: null,
       status: 'issued',
       address_snapshot: { ...requestBody.address, city: medellin.municipality, state: medellin.department },

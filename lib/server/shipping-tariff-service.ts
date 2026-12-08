@@ -2,7 +2,6 @@ import { supabaseAdmin } from '../../lib/api-helpers/supabase.ts';
 import tarifasEnvio from '../../tarifas-envio.json' with { type: 'json' };
 import {
   calcularEnvio,
-  getConfiguredUnitWeightGrams,
   type ShippingCalculation,
   type ShippingCalculationItem,
 } from '../../src/lib/shipping-calculator.ts';
@@ -43,7 +42,12 @@ export interface TariffQuoteResult {
     categoryId: string | null;
     categoryName: string;
     unitPriceCop: number;
-    unitWeightGrams: number;
+    realWeightGrams: number;
+    lengthCm: number;
+    widthCm: number;
+    heightCm: number;
+    declaredValueCop: number;
+    unitsPerGuide: number;
   }>;
 }
 
@@ -72,7 +76,7 @@ export async function calculateTariffQuote(input: TariffQuoteInput): Promise<Tar
   const productIds = input.items.map((item) => item.productId);
   const { data: products, error: productsError } = await supabaseAdmin
     .from('products')
-    .select('id,sku,price,is_active,category_id')
+    .select('id,sku,price,is_active,category_id,shipping_weight_grams,shipping_length_cm,shipping_width_cm,shipping_height_cm,shipping_declared_value_cop,shipping_units_per_guide')
     .in('id', productIds);
   if (productsError) {
     console.error('[Shipping Tariff] Product lookup failed', { code: productsError.code ?? 'SUPABASE_ERROR' });
@@ -105,8 +109,18 @@ export async function calculateTariffQuote(input: TariffQuoteInput): Promise<Tar
       throw new ShippingTariffError(503, 'El precio o SKU de un producto no está disponible para cotizar.');
     }
     const categoryName = categoryNames.get(product.category_id) ?? 'default';
-    const unitWeightGrams = getConfiguredUnitWeightGrams(categoryName);
-    items.push({ category: categoryName, quantity: item.quantity, unitPriceCop });
+    const realWeightGrams = Number(product.shipping_weight_grams);
+    const lengthCm = Number(product.shipping_length_cm);
+    const widthCm = Number(product.shipping_width_cm);
+    const heightCm = Number(product.shipping_height_cm);
+    const declaredValueCop = Number(product.shipping_declared_value_cop);
+    const unitsPerGuide = Number(product.shipping_units_per_guide);
+    if (![realWeightGrams, lengthCm, widthCm, heightCm, declaredValueCop, unitsPerGuide].every(Number.isFinite)
+      || realWeightGrams <= 0 || lengthCm <= 0 || widthCm <= 0 || heightCm <= 0
+      || declaredValueCop < 0 || unitsPerGuide <= 0) {
+      throw new ShippingTariffError(422, 'El producto no tiene metadatos de envío completos.');
+    }
+    items.push({ category: categoryName, quantity: item.quantity, unitPriceCop, realWeightGrams });
     productsSnapshot.push({
       productId: product.id,
       sku: String(product.sku),
@@ -114,7 +128,12 @@ export async function calculateTariffQuote(input: TariffQuoteInput): Promise<Tar
       categoryId: product.category_id ? String(product.category_id) : null,
       categoryName,
       unitPriceCop,
-      unitWeightGrams,
+      realWeightGrams,
+      lengthCm,
+      widthCm,
+      heightCm,
+      declaredValueCop,
+      unitsPerGuide,
     });
     subtotalCop += unitPriceCop * item.quantity;
     packageCount += item.quantity;

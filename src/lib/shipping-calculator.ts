@@ -16,6 +16,7 @@ export interface ShippingCalculationItem {
   category: string;
   quantity: number;
   unitPriceCop: number;
+  realWeightGrams?: number;
 }
 
 export interface ShippingCalculation {
@@ -122,7 +123,8 @@ export function calcularEnvio(
       || !Number.isFinite(item.unitPriceCop) || item.unitPriceCop < 0) {
       throw new Error('Los productos tienen datos de cantidad o precio inválidos.');
     }
-    totalWeightGrams += getConfiguredUnitWeightGrams(item.category, config) * item.quantity;
+    const realWeightGrams = item.realWeightGrams ?? getConfiguredUnitWeightGrams(item.category, config);
+    totalWeightGrams += realWeightGrams * item.quantity;
     subtotalProductosCop += item.unitPriceCop * item.quantity;
   }
 

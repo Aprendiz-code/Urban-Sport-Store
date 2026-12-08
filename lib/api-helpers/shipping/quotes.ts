@@ -64,7 +64,7 @@ export default async function handler(req: any, res: any) {
     const baseRateCop = result.calculation.tarifaBase as number;
     const insuranceCop = result.calculation.seguro as number;
     const totalProductWeightGrams = productsSnapshot.reduce(
-      (total, product) => total + product.unitWeightGrams * product.quantity,
+      (total, product) => total + product.realWeightGrams * product.quantity,
       0,
     );
     const packagingWeightGrams = result.calculation.desglose.pesoEmpaqueKg * 1000;
