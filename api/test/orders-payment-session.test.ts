@@ -259,7 +259,7 @@ describe('POST /api/orders/:id/payment-session', () => {
       single_use: true,
       collect_shipping: false,
     });
-    expect(providerRequest).not.toHaveProperty('reference');
+    expect(providerRequest).toHaveProperty('reference', 'sess_00000000000000000000000000000000');
     expect(providerRequest).not.toHaveProperty('sku');
     expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
       2,
