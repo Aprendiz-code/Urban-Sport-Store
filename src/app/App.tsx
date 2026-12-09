@@ -1661,14 +1661,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
   }, []);
 
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
-  const availableBrandKeys = [...new Set(products.map((product) => {
-    const brand = product.brand.trim().toLowerCase().replace(/\s+/g, " ");
-    if (brand === "on" || brand === "on running" || brand === "oncloud") return "on cloud";
-    return brand;
-  }).filter(Boolean))];
-  const orderedBrands = BRAND_ORDER
-    .filter((key) => availableBrandKeys.includes(key))
-    .map((key) => BRAND_LOGOS[key]);
+  const orderedBrands = BRAND_ORDER.map((key) => BRAND_LOGOS[key]);
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL?.trim() || STORE_CONFIG.privacyPolicyPath;
   const newsletterAvailable = content.newsletterEnabled === true && (!import.meta.env.DEV || Boolean(import.meta.env.VITE_API_URL?.trim()));
   const [newsletterEmail, setNewsletterEmail] = useState("");
