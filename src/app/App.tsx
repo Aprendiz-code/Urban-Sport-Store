@@ -76,6 +76,27 @@ import Toaster from './components/LazyToaster';
 import { toast } from '../lib/lazyToast';
 import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainProduct, ShippingDestination } from '../types/domain';
 import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
+import nikeLogo from "../../logos marca/logo nike.webp";
+import adidasLogo from "../../logos marca/logo adidas.webp";
+import newBalanceLogo from "../../logos marca/logo new balance.webp";
+import pumaLogo from "../../logos marca/logo puma.webp";
+import underArmourLogo from "../../logos marca/logo under armour.webp";
+import reebokLogo from "../../logos marca/logo reebok.webp";
+import asicsLogo from "../../logos marca/logo asics.webp";
+import onCloudLogo from "../../logos marca/logo oncloud.webp";
+
+const BRAND_LOGOS: Record<string, { name: string; src: string }> = {
+  nike: { name: "Nike", src: nikeLogo },
+  adidas: { name: "Adidas", src: adidasLogo },
+  "new balance": { name: "New Balance", src: newBalanceLogo },
+  puma: { name: "Puma", src: pumaLogo },
+  "under armour": { name: "Under Armour", src: underArmourLogo },
+  reebok: { name: "Reebok", src: reebokLogo },
+  asics: { name: "Asics", src: asicsLogo },
+  "on cloud": { name: "On Cloud", src: onCloudLogo },
+};
+
+const BRAND_ORDER = ["nike", "adidas", "new balance", "puma", "under armour", "reebok", "asics", "on cloud"];
 
 const CATEGORY_CARD_IMAGES = {
   men: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-hombre.jpg",
@@ -1640,7 +1661,10 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
   }, []);
 
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
-  const availableBrands = [...new Set(products.map((product) => product.brand).filter((brand) => Boolean(brand?.trim())))].slice(0, 12);
+  const availableBrandKeys = [...new Set(products.map((product) => product.brand.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean))];
+  const orderedBrands = BRAND_ORDER
+    .filter((key) => availableBrandKeys.includes(key))
+    .map((key) => BRAND_LOGOS[key]);
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL?.trim() || STORE_CONFIG.privacyPolicyPath;
   const newsletterAvailable = content.newsletterEnabled === true && (!import.meta.env.DEV || Boolean(import.meta.env.VITE_API_URL?.trim()));
   const [newsletterEmail, setNewsletterEmail] = useState("");
@@ -1738,18 +1762,25 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
         </div>
       </section>
 
-      {availableBrands.length > 0 && (
+      {orderedBrands.length > 0 && (
         <section className="border-b border-slate-200 bg-white py-8" aria-labelledby="home-brands-title">
           <div className="home-shell">
             <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#1e3a8a]">Marcas disponibles</p>
             <h2 id="home-brands-title" className="sr-only">Marcas disponibles en Urban Sport Store</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {availableBrands.map((brand) => (
+              {orderedBrands.map((brand) => (
                 <div
-                  key={brand}
-                  className="flex min-h-14 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-center text-sm font-extrabold text-slate-700"
+                  key={brand.name}
+                  className="flex min-h-20 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+                  title={brand.name}
                 >
-                  {brand}
+                  <img
+                    src={brand.src}
+                    alt={`Logo de ${brand.name}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="max-h-12 w-full max-w-[9rem] object-contain"
+                  />
                 </div>
               ))}
             </div>
