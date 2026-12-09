@@ -1661,7 +1661,11 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
   }, []);
 
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
-  const availableBrandKeys = [...new Set(products.map((product) => product.brand.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean))];
+  const availableBrandKeys = [...new Set(products.map((product) => {
+    const brand = product.brand.trim().toLowerCase().replace(/\s+/g, " ");
+    if (brand === "on" || brand === "on running" || brand === "oncloud") return "on cloud";
+    return brand;
+  }).filter(Boolean))];
   const orderedBrands = BRAND_ORDER
     .filter((key) => availableBrandKeys.includes(key))
     .map((key) => BRAND_LOGOS[key]);
