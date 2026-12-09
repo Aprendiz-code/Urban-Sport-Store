@@ -1,0 +1,31 @@
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:5: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:57: NOTICE:  column "is_active" of relation "products" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:58: NOTICE:  column "is_featured" of relation "products" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:216: NOTICE:  trigger "trg_profiles_updated_at" for relation "public.profiles" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:221: NOTICE:  trigger "trg_categories_updated_at" for relation "public.categories" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:226: NOTICE:  trigger "trg_products_updated_at" for relation "public.products" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:231: NOTICE:  trigger "trg_product_variants_updated_at" for relation "public.product_variants" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:236: NOTICE:  trigger "trg_addresses_updated_at" for relation "public.addresses" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:241: NOTICE:  trigger "trg_carts_updated_at" for relation "public.carts" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:246: NOTICE:  trigger "trg_cart_items_updated_at" for relation "public.cart_items" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:251: NOTICE:  trigger "trg_orders_updated_at" for relation "public.orders" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:256: NOTICE:  trigger "trg_newsletter_updated_at" for relation "public.newsletter_subscribers" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:261: NOTICE:  trigger "trg_store_settings_updated_at" for relation "public.store_settings" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:266: NOTICE:  trigger "on_auth_user_created" for relation "auth.users" does not exist, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:7: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:13: NOTICE:  relation "profiles" already exists, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:38: NOTICE:  trigger "profiles_set_updated_at" for relation "public.profiles" does not exist, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:3: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:15: NOTICE:  relation "categories" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:33: NOTICE:  relation "products" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:56: NOTICE:  relation "newsletter_subscribers" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:59: NOTICE:  relation "categories_slug_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:65: NOTICE:  relation "products_slug_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:68: NOTICE:  relation "products_sku_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:77: NOTICE:  relation "home_content_key_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:80: NOTICE:  relation "newsletter_subscribers_email_key" already exists, skipping
+psql:/fixtures/source-004-20260724000000_phase4_align_schema.sql:13: NOTICE:  column "updated_at" of relation "newsletter_subscribers" already exists, skipping
+psql:/fixtures/source-004-20260724000000_phase4_align_schema.sql:40: ERROR:  operator does not exist: uuid ~ unknown
+LINE 4:   AND entity_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9...
+                        ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.

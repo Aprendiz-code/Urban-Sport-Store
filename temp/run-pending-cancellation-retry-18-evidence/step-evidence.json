@@ -1,0 +1,50 @@
+﻿[
+    {
+        "Name":  "Docker engine preflight",
+        "Status":  "PASS",
+        "Detail":  "Server 29.9.3",
+        "AtUtc":  "2026-11-23T23:26:28.8543248Z"
+    },
+    {
+        "Name":  "Exact-name preflight",
+        "Status":  "PASS",
+        "Detail":  "Work path and named container are absent",
+        "AtUtc":  "2026-11-23T23:26:29.1154106Z"
+    },
+    {
+        "Name":  "Pinned image verification",
+        "Status":  "PASS",
+        "Detail":  "Exact RepoDigest postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94; exact image ID sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+        "AtUtc":  "2026-11-23T23:26:29.3568394Z"
+    },
+    {
+        "Name":  "Immutable source hashes",
+        "Status":  "PASS",
+        "Detail":  "candidate=194F2C728D6E4EDC8C4ECC76BDF8428B18FB0BD825BCC4FE6C8861DB8B796932; suite=6193547F4B2F36E3105865DE6FDB25164A775466B6F9EB0C583700FFC72776BD",
+        "AtUtc":  "2026-11-23T23:26:29.4221318Z"
+    },
+    {
+        "Name":  "Container readiness",
+        "Status":  "PASS",
+        "Detail":  "PostgreSQL ready message observed in container log within 180 seconds",
+        "AtUtc":  "2026-11-23T23:26:39.4249041Z"
+    },
+    {
+        "Name":  "Container isolation",
+        "Status":  "PASS",
+        "Detail":  "network=none; no published ports; PGDATA fixed; fixture bind is read-only; exact image",
+        "AtUtc":  "2026-11-23T23:26:39.5722778Z"
+    },
+    {
+        "Name":  "SCRAM password",
+        "Status":  "PASS",
+        "Detail":  "Password delivered only through LF-terminated psql stdin; SCRAM verifier confirmed",
+        "AtUtc":  "2026-11-23T23:26:39.9643446Z"
+    },
+    {
+        "Name":  "A bootstrap",
+        "Status":  "PASS",
+        "Detail":  "Synthetic auth/storage schemas, roles, helpers, and pgcrypto initialized",
+        "AtUtc":  "2026-11-23T23:26:40.2216643Z"
+    }
+]

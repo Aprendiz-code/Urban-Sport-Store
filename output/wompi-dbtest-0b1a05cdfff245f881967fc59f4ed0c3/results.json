@@ -1,0 +1,51 @@
+{
+  "Result": "FAIL",
+  "RunId": "0b1a05cdfff245f881967fc59f4ed0c3",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "2403B7576469B56C7093CBE63B8F16BC0C152641870B91255ABB7A401B8A33AA",
+  "Dependencies": {
+    "auth_uid": true,
+    "auth_users": true,
+    "auth_schema": true,
+    "missing_roles": [],
+    "gen_random_uuid": true,
+    "pgtap_available": true,
+    "pgtap_installed": false,
+    "auth_admin_can_use": true,
+    "pgcrypto_available": true,
+    "pgcrypto_installed": true,
+    "auth_admin_can_create": true,
+    "service_role_bypassrls": true,
+    "missing_auth_user_columns": [
+      "email_confirmed_at"
+    ]
+  },
+  "ExistingOrCreatedAuthJwtCatalog": null,
+  "Steps": [
+    {
+      "Name": "catalog-dependencies",
+      "ExitCode": 0,
+      "Log": "catalog-dependencies.log"
+    }
+  ],
+  "TapSummary": null,
+  "ConcurrencyOutput": [],
+  "Failure": "Required Supabase PostgreSQL dependencies missing: email_confirmed_at.",
+  "Resources": {
+    "ContainerName": "wompi_dbtest_0b1a05cdfff245f881967fc59f4ed0c3",
+    "ContainerId": "1c12976a347892667f4e89662285d4a7a6084e3af1661b0f51b5aff3e956c0d2",
+    "NetworkName": "wompi_dbtest_net_0b1a05cdfff245f881967fc59f4ed0c3",
+    "NetworkId": "b9cdd8c50afad5dc0aab950a5cb0db10c8b4c8046b01a5c363ef699d82aa40fe",
+    "VolumeName": "wompi_dbtest_data_0b1a05cdfff245f881967fc59f4ed0c3"
+  },
+  "StartedUtc": "2026-10-23T16:28:02.4687733Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container removed without -v",
+    "owned volume removed",
+    "owned network removed"
+  ]
+}

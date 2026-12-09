@@ -1,0 +1,1916 @@
+diff --git a/api/.env.example b/api/.env.example
+index d4f083a19ad1eb454abf16d82f6458193e2164cf..45a4860a8c1e7757e89f400dea4941873cdb235f 100644
+--- a/api/.env.example
++++ b/api/.env.example
+@@ -7,6 +7,25 @@ SUPABASE_ANON_KEY=your-publishable-or-anon-key
+ SUPABASE_SERVICE_ROLE_KEY=sbx_xxx
+ SUPABASE_STORAGE_BUCKET=products
+ CORS_ORIGINS=https://www.urbansportstore.online,http://localhost:4173
++
++# Wompi Sandbox. Keep all payment credentials in the backend only.
++WOMPI_ENVIRONMENT=sandbox
++WOMPI_API_BASE_URL=https://sandbox.wompi.co/v1
++WOMPI_PUBLIC_KEY=
++WOMPI_PRIVATE_KEY=
++WOMPI_EVENTS_SECRET=
++WOMPI_SANDBOX_RETURN_URL=
++WOMPI_SANDBOX_RETURN_ORIGINS=
++
++# Optional Live configuration. To enable, explicitly set WOMPI_ENVIRONMENT=production
++# and provide Live credentials only; never copy Sandbox credentials into these values.
++WOMPI_PRODUCTION_API_BASE_URL=https://production.wompi.co/v1
++WOMPI_PRODUCTION_PUBLIC_KEY=
++WOMPI_PRODUCTION_PRIVATE_KEY=
++WOMPI_PRODUCTION_EVENTS_SECRET=
++WOMPI_PRODUCTION_RETURN_URL=
++WOMPI_PRODUCTION_RETURN_ORIGINS=
++
+ # Configure a unique E2E_SECRET only in a dedicated test environment.
+ NODE_ENV=production
+ PORT=4000
+diff --git a/api/README.md b/api/README.md
+index a2b0fcfc2d5373314831c9f541533158efa03875..73c2c4f251341bc3cbe23c088bcce94c0fe6c5f1 100644
+--- a/api/README.md
++++ b/api/README.md
+@@ -21,6 +21,12 @@ Pedidos, pagos, promociones, usuarios, reportes y movimientos de inventario no t
+ 
+ Las funciones Vercel requieren `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`. La service-role key es exclusivamente de servidor y nunca debe tener prefijo `VITE_`. Los nombres y placeholders están en `api/.env.example`; no hay credenciales demo.
+ 
++La integración Wompi Live está implementada localmente, pero no activada. Sandbox usa `WOMPI_ENVIRONMENT=sandbox`, `WOMPI_API_BASE_URL=https://sandbox.wompi.co/v1`, llaves `pub_test_`/`prv_test_` y secreto `test_events_`. Live requiere seleccionar explícitamente `WOMPI_ENVIRONMENT=production` y configurar únicamente `WOMPI_PRODUCTION_API_BASE_URL=https://production.wompi.co/v1`, llaves `pub_prod_`/`prv_prod_` y secreto `prod_events_`. El backend falla cerrado ante host, llave o secreto de otro ambiente; el webhook acepta solo `environment: test` o `prod` del ambiente configurado. Las URL de retorno y listas de orígenes también son independientes. No expongas ninguna de estas variables como `VITE_*`.
++
++El retorno de Wompi incluye el ID de transacción en `id`; el backend añade `order_id` a la URL validada. La pantalla de retorno no confía en esos parámetros como resultado: pide sesión del dueño, consulta `GET /v1/transactions/{id}` con la llave privada activa, verifica contra el intento persistido y procesa con el RPC idempotente compartido con el webhook. El webhook sigue siendo la fuente de notificación; Wompi documenta reintentos para respuestas no-200. La reconciliación por retorno es manualmente reintentable y no crea una transacción nueva.
++
++Documentación oficial consultada: [Ambientes y llaves](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/), [Transacciones](https://docs.wompi.co/docs/colombia/transacciones/), [Eventos](https://docs.wompi.co/docs/colombia/eventos/) y [Widget & Checkout Web](https://docs.wompi.co/docs/colombia/widget-checkout-web/).
++
+ El proyecto remoto está activo. La migración `20261002160428_secure_current_runtime_access` habilita RLS y permisos mínimos para las tablas actuales sin eliminar datos. La CLI local aún necesita autenticación; no ejecutes `supabase db push` hasta reconciliar el historial porque hay una migración remota `remote_schema` sin archivo local y migraciones duplicadas/legacy.
+ 
+ ## Scripts
+diff --git a/api/index.ts b/api/index.ts
+index 55a090c250a591bae1ef72a1a557608a1cf736dd..457bf5edac34e5319659b826bd533cccd53df913 100644
+--- a/api/index.ts
++++ b/api/index.ts
+@@ -110,7 +110,7 @@ const server = http.createServer(async (req, res) => {
+   }
+ 
+   try {
+-    await resolveRoute(req, res);
++    await resolveRoute(req as RoutedRequest, res);
+   } catch (error) {
+     const message = error instanceof Error ? error.message : 'Internal server error';
+     jsonError(res, 500, message);
+diff --git a/api/lib/wompi-config.ts b/api/lib/wompi-config.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1758323fb4973141eee6e33fa40302ff42041e12
+--- /dev/null
++++ b/api/lib/wompi-config.ts
+@@ -0,0 +1,116 @@
++export type WompiEnvironment = 'sandbox' | 'production';
++
++export interface WompiConfig {
++  environment: WompiEnvironment;
++  apiBaseUrl: string;
++  publicKey: string;
++  privateKey: string;
++  eventsSecret: string;
++  returnUrl?: string;
++}
++
++type Environment = Record<string, string | undefined>;
++
++function resolveApiBaseUrl(value: string | undefined, environment: WompiEnvironment): string | null {
++  if (!value) return null;
++
++  try {
++    const url = new URL(value);
++    const expectedHost = environment === 'sandbox' ? 'sandbox.wompi.co' : 'production.wompi.co';
++    const path = url.pathname.replace(/\/+$/, '');
++    if (
++      url.protocol !== 'https:'
++      || url.hostname !== expectedHost
++      || url.port
++      || url.username
++      || url.password
++      || url.search
++      || url.hash
++      || (path !== '' && path !== '/v1')
++    ) return null;
++
++    return `${url.origin}/v1`;
++  } catch {
++    return null;
++  }
++}
++
++function resolveReturnUrl(environment: Environment, wompiEnvironment: WompiEnvironment): string | undefined {
++  const prefix = wompiEnvironment === 'sandbox' ? 'WOMPI_SANDBOX' : 'WOMPI_PRODUCTION';
++  const configuredUrl = environment[`${prefix}_RETURN_URL`];
++  if (!configuredUrl) return undefined;
++
++  const allowedOrigins = new Set(
++    (environment[`${prefix}_RETURN_ORIGINS`] ?? '')
++      .split(',')
++      .map((origin) => origin.trim())
++      .filter(Boolean),
++  );
++  if (allowedOrigins.size === 0) return undefined;
++
++  try {
++    const url = new URL(configuredUrl);
++    if (
++      url.protocol !== 'https:'
++      || url.username
++      || url.password
++      || url.port
++      || url.search
++      || url.hash
++      || url.pathname !== '/checkout/return'
++    ) return undefined;
++
++    const originAllowed = [...allowedOrigins].some((origin) => {
++      try {
++        const allowlistedUrl = new URL(origin);
++        return allowlistedUrl.protocol === 'https:'
++          && allowlistedUrl.origin === origin
++          && url.origin === allowlistedUrl.origin;
++      } catch {
++        return false;
++      }
++    });
++
++    return originAllowed ? url.toString() : undefined;
++  } catch {
++    return undefined;
++  }
++}
++
++export function getWompiConfig(environment: Environment = process.env): WompiConfig | null {
++  const selectedEnvironment = environment.WOMPI_ENVIRONMENT;
++  if (selectedEnvironment !== 'sandbox' && selectedEnvironment !== 'production') return null;
++
++  const sandbox = selectedEnvironment === 'sandbox';
++  const prefix = sandbox ? 'WOMPI_SANDBOX' : 'WOMPI_PRODUCTION';
++  const readValue = (name: string) => environment[`${prefix}_${name}`]
++    ?? (sandbox ? environment[`WOMPI_${name}`] : undefined);
++  const apiBaseUrl = resolveApiBaseUrl(readValue('API_BASE_URL'), selectedEnvironment);
++  const publicKey = readValue('PUBLIC_KEY');
++  const privateKey = readValue('PRIVATE_KEY');
++  const eventsSecret = readValue('EVENTS_SECRET');
++  const credentialPrefix = sandbox ? 'test' : 'prod';
++
++  if (
++    !apiBaseUrl
++    || !publicKey?.startsWith(`pub_${credentialPrefix}_`)
++    || !privateKey?.startsWith(`prv_${credentialPrefix}_`)
++    || !eventsSecret?.startsWith(`${credentialPrefix}_events_`)
++  ) return null;
++
++  return {
++    environment: selectedEnvironment,
++    apiBaseUrl,
++    publicKey,
++    privateKey,
++    eventsSecret,
++    returnUrl: resolveReturnUrl(environment, selectedEnvironment),
++  };
++}
++
++export function buildWompiReturnUrl(config: WompiConfig, orderId: string): string | undefined {
++  if (!config.returnUrl) return undefined;
++  const url = new URL(config.returnUrl);
++  url.searchParams.set('order_id', orderId);
++  return url.toString();
++}
+\ No newline at end of file
+diff --git a/api/orders/[id].ts b/api/orders/[id].ts
+index 252a9cc9be9811e953125363fd1d80fdf976cbd5..922c0d17911d680444115f00f29190696cff88e4 100644
+--- a/api/orders/[id].ts
++++ b/api/orders/[id].ts
+@@ -1,5 +1,8 @@
++import { createHash } from 'node:crypto';
++import { Buffer } from 'node:buffer';
+ import { jsonError, jsonResponse } from '../../lib/api-helpers/response.ts';
+ import { supabaseAdmin } from '../../lib/api-helpers/supabase.ts';
++import { getWompiConfig } from '../lib/wompi-config.ts';
+ import {
+   authenticateOrderRequest,
+   createUserOrderClient,
+@@ -10,10 +13,232 @@ import {
+ } from '../orders.js';
+ 
+ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++const transactionIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
++const MAX_RECONCILIATION_BODY_BYTES = 4096;
++const providerStatusMap: Record<string, string> = {
++  APPROVED: 'approved',
++  DECLINED: 'rejected',
++  VOIDED: 'voided',
++  ERROR: 'error',
++  PENDING: 'pending',
++};
++
++async function readReconciliationBody(req: any): Promise<unknown> {
++  if (req?.body !== undefined) {
++    const serialized = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
++    if (Buffer.byteLength(serialized ?? '', 'utf8') > MAX_RECONCILIATION_BODY_BYTES) throw new RangeError();
++    return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
++  }
++  if (typeof req?.[Symbol.asyncIterator] !== 'function') return null;
++
++  const chunks: Buffer[] = [];
++  let size = 0;
++  for await (const chunk of req) {
++    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
++    size += buffer.byteLength;
++    if (size > MAX_RECONCILIATION_BODY_BYTES) throw new RangeError();
++    chunks.push(buffer);
++  }
++  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : null;
++}
++
++async function reconcileWompiTransaction(req: any, res: any, user: { id: string }, orderId: string) {
++  let body: unknown;
++  try {
++    body = await readReconciliationBody(req);
++  } catch (error) {
++    return jsonError(res, error instanceof RangeError ? 413 : 400, 'El cuerpo de solicitud no es válido.');
++  }
++  const transactionId = body && typeof body === 'object'
++    ? (body as Record<string, unknown>).transactionId
++    : undefined;
++  if (typeof transactionId !== 'string' || !transactionIdPattern.test(transactionId)) {
++    return jsonError(res, 400, 'El identificador de transacción no es válido.');
++  }
++
++  const config = getWompiConfig();
++  if (!config) return jsonError(res, 503, 'La consulta de pagos no está configurada.');
++
++  const { data: order, error: orderError } = await supabaseAdmin!
++    .from('orders')
++    .select('id,user_id,status,total,currency')
++    .eq('id', orderId)
++    .maybeSingle();
++  if (orderError) return respondWithOrderError(res, 'Read order for Wompi reconciliation failed', orderError);
++  if (!order || order.user_id !== user.id) return jsonError(res, 404, 'Pedido no encontrado.');
++
++  const { data: attempt, error: attemptError } = await supabaseAdmin!
++    .from('payment_attempts')
++    .select('reference,expected_amount,currency,provider_session_id,provider_session_type,transaction_id')
++    .eq('order_id', orderId)
++    .order('attempt_number', { ascending: false })
++    .limit(1)
++    .maybeSingle();
++  if (attemptError) return respondWithOrderError(res, 'Read payment attempt for Wompi reconciliation failed', attemptError);
++  if (
++    !attempt
++    || attempt.provider_session_type !== 'payment_link'
++    || typeof attempt.provider_session_id !== 'string'
++    || typeof attempt.reference !== 'string'
++  ) return jsonError(res, 409, 'El pago no tiene un intento Wompi recuperable.');
++  if (attempt.transaction_id && attempt.transaction_id !== transactionId) {
++    return jsonError(res, 409, 'La transacción no corresponde al pedido.');
++  }
++
++  const timeout = AbortSignal.timeout(12_000);
++  let providerResponse: Response;
++  try {
++    providerResponse = await fetch(
++      `${config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId)}`,
++      {
++        method: 'GET',
++        headers: { Authorization: `Bearer ${config.privateKey}`, Accept: 'application/json' },
++        signal: timeout,
++      },
++    );
++  } catch {
++    console.warn('wompi_reconciliation', {
++      environment: config.environment,
++      stage: 'provider_lookup',
++      result: 'unavailable',
++      reason_code: 'provider_request_failed',
++    });
++    return jsonError(res, 503, 'No fue posible consultar el estado del pago.');
++  }
++
++  if (!providerResponse.ok) {
++    console.warn('wompi_reconciliation', {
++      environment: config.environment,
++      stage: 'provider_lookup',
++      result: 'rejected',
++      reason_code: 'provider_lookup_failed',
++      provider_http_status: providerResponse.status,
++    });
++    return jsonError(res, 503, 'No fue posible consultar el estado del pago.');
++  }
++
++  let transaction: any;
++  try {
++    const payload = await providerResponse.json();
++    transaction = payload?.data;
++  } catch {
++    return jsonError(res, 503, 'Wompi devolvió una respuesta inválida.');
++  }
++
++  const expectedAmount = Number(attempt.expected_amount);
++  const expectedAmountInCents = Math.round(expectedAmount * 100);
++  const providerStatus = typeof transaction?.status === 'string'
++    ? providerStatusMap[transaction.status]
++    : undefined;
++  if (
++    transaction?.id !== transactionId
++    || transaction.payment_link_id !== attempt.provider_session_id
++    || !providerStatus
++    || !Number.isSafeInteger(transaction.amount_in_cents)
++    || transaction.amount_in_cents !== expectedAmountInCents
++    || transaction.currency !== attempt.currency
++    || transaction.currency !== order.currency
++    || expectedAmount !== Number(order.total)
++    || (order.status !== 'pending_payment' && order.status !== 'paid'
++      && order.status !== 'cancelled' && order.status !== 'payment_review')
++  ) {
++    console.warn('wompi_reconciliation', {
++      environment: config.environment,
++      stage: 'transaction_validation',
++      result: 'rejected',
++      reason_code: 'transaction_mismatch',
++    });
++    return jsonError(res, 409, 'La transacción no coincide con el pago esperado del pedido.');
++  }
++
++  const { data: lookup, error: lookupError } = await supabaseAdmin!.rpc('lookup_payment_link_session', {
++    p_provider_session_id: attempt.provider_session_id,
++    p_expected_user_id: user.id,
++    p_expected_order_id: orderId,
++  });
++  if (
++    lookupError
++    || !lookup
++    || lookup.status !== 'matched'
++    || lookup.reference !== attempt.reference
++    || Number(lookup.expected_amount) !== expectedAmount
++    || lookup.currency !== attempt.currency
++    || (lookup.transaction_id && lookup.transaction_id !== transactionId)
++  ) {
++    console.warn('wompi_reconciliation', {
++      environment: config.environment,
++      stage: 'correlation',
++      result: 'rejected',
++      reason_code: lookupError ? 'session_lookup_failed' : 'session_unmatched',
++    });
++    return jsonError(res, 409, 'No se pudo correlacionar el pago con el pedido.');
++  }
++
++  const fingerprint = createHash('sha256')
++    .update([
++      'transaction.reconciled',
++      config.environment,
++      transaction.id,
++      transaction.status,
++      String(transaction.amount_in_cents),
++      transaction.currency,
++      transaction.reference,
++    ].join(':'))
++    .digest('hex');
++  const { data: processed, error: processingError } = await supabaseAdmin!.rpc('process_verified_wompi_event', {
++    p_event_fingerprint: fingerprint,
++    p_provider_event_id: null,
++    p_reference: lookup.reference,
++    p_transaction_id: transaction.id,
++    p_event_type: 'transaction.updated',
++    p_provider_status: providerStatus,
++    p_amount: transaction.amount_in_cents / 100,
++    p_currency: transaction.currency,
++    p_received_at: new Date().toISOString(),
++    p_provider_transaction_reference: transaction.reference,
++  });
++  if (processingError || !['applied', 'duplicate', 'stale', 'review_required'].includes(processed)) {
++    console.error('wompi_reconciliation', {
++      environment: config.environment,
++      stage: 'processing',
++      result: 'failed',
++      reason_code: 'payment_event_processing_failed',
++    });
++    return jsonError(res, 503, 'No fue posible registrar el resultado del pago.');
++  }
++
++  const { data: finalLookup, error: finalLookupError } = await supabaseAdmin!.rpc('lookup_payment_link_session', {
++    p_provider_session_id: attempt.provider_session_id,
++    p_expected_user_id: user.id,
++    p_expected_order_id: orderId,
++  });
++  if (finalLookupError || !finalLookup || finalLookup.status !== 'matched') {
++    return jsonError(res, 503, 'No fue posible confirmar el estado registrado del pedido.');
++  }
++
++  console.info('wompi_reconciliation', {
++    environment: config.environment,
++    stage: 'processing',
++    result: processed,
++    reason_code: 'transaction_status_reconciled',
++  });
++  return jsonResponse(res, {
++    ok: true,
++    data: {
++      transactionStatus: providerStatus,
++      paymentStatus: finalLookup.payment_status,
++      orderStatus: finalLookup.order_status,
++      reconciliation: processed,
++    },
++  });
++}
+ 
+ export default async function handler(req: any, res: any) {
+   const action = req.query?.action;
+-  if ((action === 'cancel' && req.method !== 'POST') || (action !== 'cancel' && req.method !== 'GET')) {
++  if ((action === 'cancel' || action === 'reconcile-payment') && req.method !== 'POST') {
++    return jsonError(res, 405, 'Método no permitido.');
++  }
++  if (action !== 'cancel' && action !== 'reconcile-payment' && req.method !== 'GET') {
+     return jsonError(res, 405, 'Método no permitido.');
+   }
+   const user = await authenticateOrderRequest(req, res);
+@@ -23,6 +248,9 @@ export default async function handler(req: any, res: any) {
+   if (typeof orderId !== 'string' || !uuidPattern.test(orderId)) {
+     return jsonError(res, 400, 'El identificador del pedido no es válido.');
+   }
++  if (action === 'reconcile-payment') {
++    return reconcileWompiTransaction(req, res, user, orderId);
++  }
+ 
+   if (action === 'cancel') {
+     if (!supabaseAdmin) {
+diff --git a/api/orders/[id]/payment-session.ts b/api/orders/[id]/payment-session.ts
+index 5c962b402498be1a56d9c154e20386e6da321fc0..3ba8a37940146b35682f9b0ffcb39d494d253d0e 100644
+--- a/api/orders/[id]/payment-session.ts
++++ b/api/orders/[id]/payment-session.ts
+@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
+ import { createClient } from '@supabase/supabase-js';
+ import { jsonError, jsonResponse } from '../../../lib/api-helpers/response.ts';
+ import { supabaseAdmin } from '../../../lib/api-helpers/supabase.ts';
++import { buildWompiReturnUrl, getWompiConfig } from '../../lib/wompi-config.ts';
+ import {
+   authenticateOrderRequest,
+   respondWithOrderError,
+@@ -12,91 +13,6 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
+ const providerSessionIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
+ const MAX_PROVIDER_WAIT_MS = 12_000;
+ 
+-interface WompiSandboxConfig {
+-  apiUrl: string;
+-  privateKey: string;
+-}
+-
+-function getSandboxReturnUrl(): string | undefined {
+-  if (process.env.WOMPI_ENVIRONMENT !== 'sandbox') return undefined;
+-
+-  const configuredUrl = process.env.WOMPI_SANDBOX_RETURN_URL;
+-  const allowedOrigins = new Set(
+-    (process.env.WOMPI_SANDBOX_RETURN_ORIGINS ?? '')
+-      .split(',')
+-      .map((origin) => origin.trim())
+-      .filter(Boolean),
+-  );
+-  if (!configuredUrl || allowedOrigins.size === 0) return undefined;
+-
+-  try {
+-    const url = new URL(configuredUrl);
+-    if (
+-      url.protocol !== 'https:'
+-      || url.username
+-      || url.password
+-      || url.port
+-      || url.search
+-      || url.hash
+-      || url.pathname !== '/checkout/return'
+-    ) return undefined;
+-
+-    const originAllowed = [...allowedOrigins].some((origin) => {
+-      try {
+-        const allowlistedUrl = new URL(origin);
+-        return allowlistedUrl.protocol === 'https:'
+-          && allowlistedUrl.origin === origin
+-          && url.origin === allowlistedUrl.origin;
+-      } catch {
+-        return false;
+-      }
+-    });
+-
+-    return originAllowed ? url.toString() : undefined;
+-  } catch {
+-    return undefined;
+-  }
+-}
+-
+-function getWompiSandboxConfig(): WompiSandboxConfig | null {
+-  const environment = process.env.WOMPI_ENVIRONMENT;
+-  const apiBaseUrl = process.env.WOMPI_API_BASE_URL;
+-  const publicKey = process.env.WOMPI_PUBLIC_KEY;
+-  const privateKey = process.env.WOMPI_PRIVATE_KEY;
+-
+-  if (
+-    environment !== 'sandbox'
+-    || !apiBaseUrl
+-    || !publicKey?.startsWith('pub_test_')
+-    || !privateKey?.startsWith('prv_test_')
+-  ) {
+-    return null;
+-  }
+-
+-  try {
+-    const parsed = new URL(apiBaseUrl);
+-    const pathname = parsed.pathname.replace(/\/+$/, '');
+-    if (
+-      parsed.protocol !== 'https:'
+-      || parsed.hostname !== 'sandbox.wompi.co'
+-      || parsed.username
+-      || parsed.password
+-      || parsed.search
+-      || parsed.hash
+-      || (pathname !== '' && pathname !== '/v1')
+-    ) {
+-      return null;
+-    }
+-
+-    const apiRoot = pathname === '/v1'
+-      ? parsed.toString().replace(/\/+$/, '')
+-      : `${parsed.origin}/v1`;
+-    return { apiUrl: `${apiRoot}/payment_links`, privateKey };
+-  } catch {
+-    return null;
+-  }
+-}
+-
+ function checkoutUrlIsAllowed(value: unknown, expectedSessionId?: string): value is string {
+   if (typeof value !== 'string' || value.length > 2048) return false;
+ 
+@@ -460,24 +376,23 @@ export default async function handler(req: any, res: any) {
+   const providerExpiresAt = new Date(
+     Math.min(orderExpiry.milliseconds, earliestReservationExpiry),
+   ).toISOString();
+-  const redirectUrl = getSandboxReturnUrl();
+-
+-  const wompiConfig = getWompiSandboxConfig();
++  const wompiConfig = getWompiConfig();
+   if (!wompiConfig) {
+     const { error } = await completeClaim(attemptId, rpcClaimToken, 'retryable');
+     if (error) {
+-      console.error('Release payment-session claim without Sandbox config failed', {
++      console.error('Release payment-session claim without Wompi config failed', {
+         code: getSafeProviderErrorCode(error),
+       });
+     }
+-    return jsonError(res, 503, 'El servicio de pago Sandbox no está configurado.');
++    return jsonError(res, 503, 'El servicio de pago no está configurado para el ambiente seleccionado.');
+   }
++  const redirectUrl = buildWompiReturnUrl(wompiConfig, orderId);
+ 
+   const controller = new AbortController();
+   const timeout = setTimeout(() => controller.abort(), MAX_PROVIDER_WAIT_MS);
+   let providerResponse: Response;
+   try {
+-    providerResponse = await fetch(wompiConfig.apiUrl, {
++    providerResponse = await fetch(`${wompiConfig.apiBaseUrl}/payment_links`, {
+       method: 'POST',
+       headers: {
+         Authorization: `Bearer ${wompiConfig.privateKey}`,
+@@ -486,7 +401,6 @@ export default async function handler(req: any, res: any) {
+       body: JSON.stringify({
+         name: 'Pago de pedido',
+         description: 'Pago de pedido Urban Sport Store',
+-        reference: attemptReference,
+         single_use: true,
+         collect_shipping: false,
+         amount_in_cents: Math.round(amount * 100),
+@@ -543,7 +457,7 @@ export default async function handler(req: any, res: any) {
+         code: getSafeProviderErrorCode(error),
+       });
+     }
+-    return jsonError(res, 502, 'Wompi Sandbox no pudo iniciar el enlace de pago.');
++    return jsonError(res, 502, 'Wompi no pudo iniciar el enlace de pago.');
+   }
+ 
+   let providerPayload: any;
+@@ -556,7 +470,7 @@ export default async function handler(req: any, res: any) {
+         code: getSafeProviderErrorCode(error),
+       });
+     }
+-    return jsonError(res, 502, 'Wompi Sandbox devolvió una respuesta inválida.');
++    return jsonError(res, 502, 'Wompi devolvió una respuesta inválida.');
+   }
+ 
+   const providerSessionId = providerPayload?.data?.id;
+@@ -595,7 +509,7 @@ export default async function handler(req: any, res: any) {
+         code: getSafeProviderErrorCode(error),
+       });
+     }
+-    return jsonError(res, 502, 'Wompi Sandbox devolvió una respuesta inválida.');
++    return jsonError(res, 502, 'Wompi devolvió una respuesta inválida.');
+   }
+ 
+   const { data: completion, error: completionError } = await completeClaim(
+diff --git a/api/test/orders-payment-session.test.ts b/api/test/orders-payment-session.test.ts
+index a9f9294ae6b71d79414f37e36d6a1289709bacdd..7c064ae27a01ea89724a7b072772042c57a7d331 100644
+--- a/api/test/orders-payment-session.test.ts
++++ b/api/test/orders-payment-session.test.ts
+@@ -123,6 +123,7 @@ describe('POST /api/orders/:id/payment-session', () => {
+     vi.stubEnv('WOMPI_API_BASE_URL', 'https://sandbox.wompi.co/v1');
+     vi.stubEnv('WOMPI_PUBLIC_KEY', 'pub_test_unit_test');
+     vi.stubEnv('WOMPI_PRIVATE_KEY', 'prv_test_unit_test');
++    vi.stubEnv('WOMPI_EVENTS_SECRET', 'test_events_unit_test');
+     vi.stubEnv('WOMPI_SANDBOX_RETURN_URL', '');
+     vi.stubEnv('WOMPI_SANDBOX_RETURN_ORIGINS', '');
+     linkExpiresAt = futureDate(10);
+@@ -200,11 +201,11 @@ describe('POST /api/orders/:id/payment-session', () => {
+     expect(providerRequest).toMatchObject({
+       amount_in_cents: 12_000_000,
+       currency: 'COP',
+-      reference: 'sess_00000000000000000000000000000000',
+       single_use: true,
+       collect_shipping: false,
+     });
+     expect(providerRequest).not.toHaveProperty('sku');
++    expect(providerRequest).not.toHaveProperty('reference');
+     expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
+       2,
+       'complete_payment_session_with_provider_session',
+@@ -251,6 +252,47 @@ describe('POST /api/orders/:id/payment-session', () => {
+     });
+   });
+ 
++  it('uses only the Production host and private key when Live is explicitly selected', async () => {
++    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
++    vi.stubEnv('WOMPI_PRODUCTION_API_BASE_URL', 'https://production.wompi.co/v1');
++    vi.stubEnv('WOMPI_PRODUCTION_PUBLIC_KEY', 'pub_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_PRIVATE_KEY', 'prv_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_EVENTS_SECRET', 'prod_events_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_RETURN_URL', 'https://store.example/checkout/return');
++    vi.stubEnv('WOMPI_PRODUCTION_RETURN_ORIGINS', 'https://store.example');
++    const res = makeResponse();
++
++    await handler({
++      method: 'POST',
++      headers: { authorization: 'Bearer user-access-token' },
++      query: { id: orderId },
++    }, res);
++
++    expect(res.statusCode).toBe(200);
++    expect(providerFetch).toHaveBeenCalledWith(
++      'https://production.wompi.co/v1/payment_links',
++      expect.objectContaining({
++        headers: expect.objectContaining({ Authorization: 'Bearer prv_prod_unit_test' }),
++        body: expect.stringContaining(`"redirect_url":"https://store.example/checkout/return?order_id=${orderId}"`),
++      }),
++    );
++  });
++
++  it('fails closed in Production rather than falling back to configured Sandbox credentials', async () => {
++    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
++    vi.stubEnv('WOMPI_PRODUCTION_API_BASE_URL', 'https://sandbox.wompi.co/v1');
++    const res = makeResponse();
++
++    await handler({
++      method: 'POST',
++      headers: { authorization: 'Bearer user-access-token' },
++      query: { id: orderId },
++    }, res);
++
++    expect(res.statusCode).toBe(503);
++    expect(providerFetch).not.toHaveBeenCalled();
++  });
++
+   it.each([
+     { label: 'an unsafe session ID', id: 'invalid/id', expiryMinutes: 10 },
+     { label: 'an expired session', id: 'link-test-1', expiryMinutes: -1 },
+@@ -307,7 +349,7 @@ describe('POST /api/orders/:id/payment-session', () => {
+ 
+     const providerRequest = JSON.parse(providerFetch.mock.calls[0][1].body);
+     expect(res.statusCode).toBe(200);
+-    expect(providerRequest.redirect_url).toBe('https://store.example/checkout/return');
++    expect(providerRequest.redirect_url).toBe(`https://store.example/checkout/return?order_id=${orderId}`);
+   });
+ 
+   it.each([
+diff --git a/api/test/wompi-config.test.ts b/api/test/wompi-config.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..936ceaa62ff1855322b16da3744b7d9f657b1821
+--- /dev/null
++++ b/api/test/wompi-config.test.ts
+@@ -0,0 +1,79 @@
++import { describe, expect, it } from 'vitest';
++import { buildWompiReturnUrl, getWompiConfig } from '../lib/wompi-config.js';
++
++const sandboxEnvironment = {
++  WOMPI_ENVIRONMENT: 'sandbox',
++  WOMPI_API_BASE_URL: 'https://sandbox.wompi.co/v1',
++  WOMPI_PUBLIC_KEY: 'pub_test_unit_test',
++  WOMPI_PRIVATE_KEY: 'prv_test_unit_test',
++  WOMPI_EVENTS_SECRET: 'test_events_unit_test',
++};
++
++describe('Wompi environment configuration', () => {
++  it('keeps legacy Sandbox variables compatible with the Sandbox host and key prefixes', () => {
++    expect(getWompiConfig(sandboxEnvironment)).toMatchObject({
++      environment: 'sandbox',
++      apiBaseUrl: 'https://sandbox.wompi.co/v1',
++      publicKey: 'pub_test_unit_test',
++      privateKey: 'prv_test_unit_test',
++      eventsSecret: 'test_events_unit_test',
++    });
++  });
++
++  it('selects only explicit Production variables and the official Production host', () => {
++    expect(getWompiConfig({
++      ...sandboxEnvironment,
++      WOMPI_ENVIRONMENT: 'production',
++      WOMPI_PRODUCTION_API_BASE_URL: 'https://production.wompi.co/v1',
++      WOMPI_PRODUCTION_PUBLIC_KEY: 'pub_prod_unit_test',
++      WOMPI_PRODUCTION_PRIVATE_KEY: 'prv_prod_unit_test',
++      WOMPI_PRODUCTION_EVENTS_SECRET: 'prod_events_unit_test',
++    })).toMatchObject({
++      environment: 'production',
++      apiBaseUrl: 'https://production.wompi.co/v1',
++      publicKey: 'pub_prod_unit_test',
++      privateKey: 'prv_prod_unit_test',
++      eventsSecret: 'prod_events_unit_test',
++    });
++  });
++
++  it.each([
++    ['production URL with Sandbox keys', {
++      WOMPI_API_BASE_URL: 'https://production.wompi.co/v1',
++      WOMPI_PUBLIC_KEY: 'pub_test_unit_test',
++      WOMPI_PRIVATE_KEY: 'prv_test_unit_test',
++      WOMPI_EVENTS_SECRET: 'test_events_unit_test',
++    }],
++    ['Sandbox host selected for Production', {
++      WOMPI_PRODUCTION_API_BASE_URL: 'https://sandbox.wompi.co/v1',
++      WOMPI_PRODUCTION_PUBLIC_KEY: 'pub_prod_unit_test',
++      WOMPI_PRODUCTION_PRIVATE_KEY: 'prv_prod_unit_test',
++      WOMPI_PRODUCTION_EVENTS_SECRET: 'prod_events_unit_test',
++    }],
++    ['Production URL with a non-default port', {
++      WOMPI_PRODUCTION_API_BASE_URL: 'https://production.wompi.co:8443/v1',
++      WOMPI_PRODUCTION_PUBLIC_KEY: 'pub_prod_unit_test',
++      WOMPI_PRODUCTION_PRIVATE_KEY: 'prv_prod_unit_test',
++      WOMPI_PRODUCTION_EVENTS_SECRET: 'prod_events_unit_test',
++    }],
++    ['Production keys with a Sandbox event secret', {
++      WOMPI_PRODUCTION_API_BASE_URL: 'https://production.wompi.co/v1',
++      WOMPI_PRODUCTION_PUBLIC_KEY: 'pub_prod_unit_test',
++      WOMPI_PRODUCTION_PRIVATE_KEY: 'prv_prod_unit_test',
++      WOMPI_PRODUCTION_EVENTS_SECRET: 'test_events_unit_test',
++    }],
++  ])('fails closed for %s', (_case, overrides) => {
++    expect(getWompiConfig({ WOMPI_ENVIRONMENT: 'production', ...overrides })).toBeNull();
++  });
++
++  it('includes only the server-selected order id in an allowlisted environment return URL', () => {
++    const config = getWompiConfig({
++      ...sandboxEnvironment,
++      WOMPI_SANDBOX_RETURN_URL: 'https://store.example/checkout/return',
++      WOMPI_SANDBOX_RETURN_ORIGINS: 'https://store.example',
++    });
++
++    expect(config && buildWompiReturnUrl(config, 'order-123'))
++      .toBe('https://store.example/checkout/return?order_id=order-123');
++  });
++});
+\ No newline at end of file
+diff --git a/api/test/wompi-reconciliation.test.ts b/api/test/wompi-reconciliation.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c95860a6480a670592e3fde4b96c3cbc89ac04f6
+--- /dev/null
++++ b/api/test/wompi-reconciliation.test.ts
+@@ -0,0 +1,294 @@
++import { Readable } from 'node:stream';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++
++const apiMocks = vi.hoisted(() => ({
++  from: vi.fn(),
++  getUser: vi.fn(),
++  rpc: vi.fn(),
++}));
++
++vi.mock('../../lib/api-helpers/supabase.js', () => ({
++  supabaseAdmin: {
++    auth: { getUser: apiMocks.getUser },
++    from: apiMocks.from,
++    rpc: apiMocks.rpc,
++  },
++}));
++
++vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn() }));
++
++import handler from '../orders/[id].js';
++
++const orderId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
++const transactionId = '1234-1610641025-49201';
++const providerSessionId = 'payment-link-1';
++const internalReference = 'sess_internal_reference';
++
++function createQuery(result: { data: unknown; error: unknown }) {
++  const query: any = {
++    select: vi.fn(() => query),
++    eq: vi.fn(() => query),
++    order: vi.fn(() => query),
++    limit: vi.fn(() => query),
++    maybeSingle: vi.fn().mockResolvedValue(result),
++  };
++  return query;
++}
++
++function createResponse() {
++  return {
++    statusCode: 200,
++    headers: {} as Record<string, string>,
++    body: '',
++    setHeader(name: string, value: string) { this.headers[name] = value; },
++    end(body = '') { this.body = body; },
++  };
++}
++
++function lookupResult(overrides: Record<string, unknown> = {}) {
++  return {
++    status: 'matched',
++    reference: internalReference,
++    expected_amount: 120000,
++    currency: 'COP',
++    transaction_id: null,
++    payment_status: 'pending',
++    order_status: 'pending_payment',
++    ...overrides,
++  };
++}
++
++function transaction(overrides: Record<string, unknown> = {}) {
++  return {
++    id: transactionId,
++    reference: internalReference,
++    status: 'APPROVED',
++    amount_in_cents: 12_000_000,
++    currency: 'COP',
++    payment_link_id: providerSessionId,
++    ...overrides,
++  };
++}
++
++function makeRequest(body: Record<string, unknown> = { transactionId }) {
++  return {
++    method: 'POST',
++    headers: { authorization: 'Bearer user-access-token' },
++    query: { id: orderId, action: 'reconcile-payment' },
++    body,
++  };
++}
++
++let orderRow: Record<string, unknown>;
++let attemptRow: Record<string, unknown>;
++let fetchMock: ReturnType<typeof vi.fn>;
++
++beforeEach(() => {
++  vi.resetAllMocks();
++  vi.stubEnv('SUPABASE_URL', 'https://example.supabase.co');
++  vi.stubEnv('SUPABASE_ANON_KEY', 'anon-test-key');
++  vi.stubEnv('WOMPI_ENVIRONMENT', 'sandbox');
++  vi.stubEnv('WOMPI_API_BASE_URL', 'https://sandbox.wompi.co/v1');
++  vi.stubEnv('WOMPI_PUBLIC_KEY', 'pub_test_unit_test');
++  vi.stubEnv('WOMPI_PRIVATE_KEY', 'prv_test_unit_test');
++  vi.stubEnv('WOMPI_EVENTS_SECRET', 'test_events_unit_test');
++
++  orderRow = {
++    id: orderId,
++    user_id: 'user-1',
++    status: 'pending_payment',
++    total: '120000',
++    currency: 'COP',
++  };
++  attemptRow = {
++    reference: internalReference,
++    expected_amount: '120000',
++    currency: 'COP',
++    provider_session_id: providerSessionId,
++    provider_session_type: 'payment_link',
++    transaction_id: null,
++  };
++
++  const profileQuery = createQuery({ data: { id: 'user-1', role: 'CUSTOMER', is_active: true }, error: null });
++  const orderQuery = createQuery({ data: orderRow, error: null });
++  const attemptQuery = createQuery({ data: attemptRow, error: null });
++  apiMocks.from.mockImplementation((table: string) => {
++    if (table === 'profiles') return profileQuery;
++    if (table === 'orders') return orderQuery;
++    if (table === 'payment_attempts') return attemptQuery;
++    throw new Error(`Unexpected table: ${table}`);
++  });
++  apiMocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
++  apiMocks.rpc.mockImplementation(async (name: string) => {
++    if (name === 'lookup_payment_link_session') return { data: lookupResult(), error: null };
++    if (name === 'process_verified_wompi_event') return { data: 'applied', error: null };
++    throw new Error(`Unexpected RPC: ${name}`);
++  });
++  fetchMock = vi.fn().mockResolvedValue({
++    ok: true,
++    status: 200,
++    json: vi.fn().mockResolvedValue({ data: transaction() }),
++  });
++  vi.stubGlobal('fetch', fetchMock);
++});
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  vi.unstubAllEnvs();
++  vi.unstubAllGlobals();
++});
++
++describe('POST /api/orders/:id?action=reconcile-payment', () => {
++  it('queries Wompi server-side and processes the verified server transaction', async () => {
++    const response = createResponse();
++
++    await handler(makeRequest({ transactionId, amount: 1, currency: 'USD' }), response);
++
++    expect(response.statusCode).toBe(200);
++    expect(fetchMock).toHaveBeenCalledWith(
++      `https://sandbox.wompi.co/v1/transactions/${encodeURIComponent(transactionId)}`,
++      expect.objectContaining({
++        method: 'GET',
++        headers: { Authorization: 'Bearer prv_test_unit_test', Accept: 'application/json' },
++      }),
++    );
++    expect(apiMocks.rpc).toHaveBeenCalledWith(
++      'process_verified_wompi_event',
++      expect.objectContaining({
++        p_reference: internalReference,
++        p_transaction_id: transactionId,
++        p_provider_status: 'approved',
++        p_amount: 120000,
++        p_currency: 'COP',
++      }),
++    );
++    expect(JSON.parse(response.body).data).toMatchObject({
++      transactionStatus: 'approved',
++      paymentStatus: 'pending',
++      orderStatus: 'pending_payment',
++      reconciliation: 'applied',
++    });
++  });
++
++  it('does not query Wompi or process a transaction for another user’s order', async () => {
++    orderRow.user_id = 'another-user';
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(response.statusCode).toBe(404);
++    expect(fetchMock).not.toHaveBeenCalled();
++    expect(apiMocks.rpc).not.toHaveBeenCalled();
++  });
++
++  it('reads the transaction ID from the local Node HTTP request stream', async () => {
++    const request = Readable.from([JSON.stringify({ transactionId })]) as any;
++    request.method = 'POST';
++    request.headers = { authorization: 'Bearer user-access-token' };
++    request.query = { id: orderId, action: 'reconcile-payment' };
++    const response = createResponse();
++
++    await handler(request, response);
++
++    expect(response.statusCode).toBe(200);
++    expect(fetchMock).toHaveBeenCalledWith(
++      `https://sandbox.wompi.co/v1/transactions/${encodeURIComponent(transactionId)}`,
++      expect.any(Object),
++    );
++  });
++
++  it.each([
++    ['amount', { amount_in_cents: 11_999_900 }],
++    ['currency', { currency: 'USD' }],
++    ['transaction ID', { id: 'different-transaction' }],
++    ['payment link', { payment_link_id: 'different-link' }],
++  ])('does not process a Wompi transaction with a mismatched %s', async (_field, override) => {
++    fetchMock.mockResolvedValueOnce({
++      ok: true,
++      status: 200,
++      json: vi.fn().mockResolvedValue({ data: transaction(override) }),
++    });
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(response.statusCode).toBe(409);
++    expect(apiMocks.rpc).not.toHaveBeenCalledWith('process_verified_wompi_event', expect.anything());
++  });
++
++  it('does not use the provider reference as correlation when the payment link matches', async () => {
++    fetchMock.mockResolvedValueOnce({
++      ok: true,
++      status: 200,
++      json: vi.fn().mockResolvedValue({ data: transaction({ reference: 'unrelated-provider-reference' }) }),
++    });
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(response.statusCode).toBe(200);
++    expect(apiMocks.rpc).toHaveBeenCalledWith(
++      'process_verified_wompi_event',
++      expect.objectContaining({ p_provider_transaction_reference: 'unrelated-provider-reference' }),
++    );
++  });
++
++  it.each([
++    ['missing', { payment_link_id: undefined }],
++    ['null', { payment_link_id: null }],
++  ])('does not reconcile a transaction with a %s payment-link ID', async (_case, override) => {
++    fetchMock.mockResolvedValueOnce({
++      ok: true,
++      status: 200,
++      json: vi.fn().mockResolvedValue({ data: transaction(override) }),
++    });
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(response.statusCode).toBe(409);
++    expect(apiMocks.rpc).not.toHaveBeenCalledWith('process_verified_wompi_event', expect.anything());
++  });
++
++  it('preserves pending status without treating it as an approved order', async () => {
++    fetchMock.mockResolvedValueOnce({
++      ok: true,
++      status: 200,
++      json: vi.fn().mockResolvedValue({ data: transaction({ status: 'PENDING' }) }),
++    });
++    apiMocks.rpc.mockImplementation(async (name: string) => {
++      if (name === 'lookup_payment_link_session') return { data: lookupResult(), error: null };
++      if (name === 'process_verified_wompi_event') return { data: 'applied', error: null };
++      throw new Error(`Unexpected RPC: ${name}`);
++    });
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(JSON.parse(response.body).data).toMatchObject({
++      transactionStatus: 'pending',
++      paymentStatus: 'pending',
++      orderStatus: 'pending_payment',
++    });
++  });
++
++  it('returns the existing processor result on an idempotent retry', async () => {
++    apiMocks.rpc.mockImplementation(async (name: string) => {
++      if (name === 'lookup_payment_link_session') {
++        return { data: lookupResult({ payment_status: 'approved', order_status: 'paid', transaction_id: transactionId }), error: null };
++      }
++      if (name === 'process_verified_wompi_event') return { data: 'duplicate', error: null };
++      throw new Error(`Unexpected RPC: ${name}`);
++    });
++    const response = createResponse();
++
++    await handler(makeRequest(), response);
++
++    expect(response.statusCode).toBe(200);
++    expect(JSON.parse(response.body).data).toMatchObject({
++      paymentStatus: 'approved',
++      orderStatus: 'paid',
++      reconciliation: 'duplicate',
++    });
++  });
++});
+\ No newline at end of file
+diff --git a/api/test/wompi-webhook.test.ts b/api/test/wompi-webhook.test.ts
+index 8607cb99a695ce13d2c667a719701df0129360b6..7c1b5e588861abec3b5bb2429999db6ff9a39590 100644
+--- a/api/test/wompi-webhook.test.ts
++++ b/api/test/wompi-webhook.test.ts
+@@ -9,7 +9,8 @@ vi.mock('../../lib/api-helpers/supabase.js', () => ({
+ import { supabaseAdmin } from '../../lib/api-helpers/supabase.js';
+ import handler from '../webhooks/wompi.js';
+ 
+-const eventsSecret = 'test-events-secret-only-for-unit-tests';
++const eventsSecret = 'test_events_unit_test';
++const productionEventsSecret = 'prod_events_unit_test';
+ const orderReference = 'sess_test_reference';
+ const paymentLinkId = 'link_test_id';
+ 
+@@ -27,11 +28,11 @@ function makeResponse() {
+   };
+ }
+ 
+-function signEvent(event: any) {
++function signEvent(event: any, secret = eventsSecret) {
+   const signedValues = event.signature.properties.map((path: string) =>
+     path.split('.').reduce((value: any, part: string) => value[part], event.data));
+   event.signature.checksum = createHash('sha256')
+-    .update(`${signedValues.join('')}${event.timestamp}${eventsSecret}`)
++    .update(`${signedValues.join('')}${event.timestamp}${secret}`)
+     .digest('hex');
+   return event;
+ }
+@@ -45,7 +46,7 @@ function signedEvent(status: string) {
+         id: 'sandbox-transaction-1',
+         status,
+         amount_in_cents: 12_000_000,
+-        reference: 'wompi-reference',
++        reference: orderReference,
+         currency: 'COP',
+         payment_link_id: paymentLinkId,
+       },
+@@ -64,6 +65,10 @@ function signedEvent(status: string) {
+   });
+ }
+ 
++function matchedSession(reference: string) {
++  return { status: 'matched', reference, expected_amount: 120000, currency: 'COP' };
++}
++
+ describe('Wompi transaction webhook', () => {
+   beforeEach(() => {
+     vi.resetAllMocks();
+@@ -71,10 +76,10 @@ describe('Wompi transaction webhook', () => {
+     vi.stubEnv('WOMPI_EVENTS_SECRET', eventsSecret);
+     (supabaseAdmin!.rpc as ReturnType<typeof vi.fn>).mockImplementation(async (name: string) => {
+       if (name === 'lookup_payment_link_session') {
+-        return { data: { status: 'matched', reference: orderReference }, error: null };
++        return { data: matchedSession(orderReference), error: null };
+       }
+       if (name === 'lookup_payment_link_session_by_reference') {
+-        return { data: { status: 'matched', reference: orderReference }, error: null };
++        return { data: matchedSession(orderReference), error: null };
+       }
+       return { data: 'applied', error: null };
+     });
+@@ -104,6 +109,7 @@ describe('Wompi transaction webhook', () => {
+     ['DECLINED', 'rejected'],
+     ['VOIDED', 'voided'],
+     ['ERROR', 'error'],
++    ['PENDING', 'pending'],
+   ])('correlates %s through payment_link_id before processing', async (providerStatus, databaseStatus) => {
+     const event = signedEvent(providerStatus);
+     delete event.data.transaction.reference;
+@@ -114,7 +120,7 @@ describe('Wompi transaction webhook', () => {
+     const lookupReference = 'internal-reference-from-lookup';
+     const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+     rpc.mockResolvedValueOnce({
+-      data: { status: 'matched', reference: lookupReference },
++      data: matchedSession(lookupReference),
+       error: null,
+     });
+     rpc.mockResolvedValueOnce({ data: 'applied', error: null });
+@@ -159,16 +165,23 @@ describe('Wompi transaction webhook', () => {
+     expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+   });
+ 
+-  it('ignores a present but unsigned payment_link_id when the reference is signed', async () => {
+-    const payment = { status: 'pending' };
++  it.each([
++    ['amount', { amount_in_cents: 11_999_900 }, 422],
++    ['currency', { currency: 'USD' }, 400],
++  ])('rejects a signed webhook with an invalid %s before payment processing', async (_field, override, expectedStatus) => {
++    const event = signedEvent('APPROVED');
++    Object.assign(event.data.transaction, override);
++    signEvent(event);
++    const res = makeResponse();
++
++    await handler({ method: 'POST', headers: {}, body: event }, res);
++
++    expect(res.statusCode).toBe(expectedStatus);
++    expect(supabaseAdmin!.rpc).not.toHaveBeenCalledWith('process_verified_wompi_event', expect.anything());
++  });
++
++  it('rejects an unsigned payment_link_id even when the reference is signed', async () => {
+     const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+-    rpc.mockImplementation(async (name: string) => {
+-      if (name === 'process_verified_wompi_event') {
+-        payment.status = 'paid';
+-        return { data: 'applied', error: null };
+-      }
+-      return { data: { status: 'matched', reference: orderReference }, error: null };
+-    });
+     const event = signedEvent('APPROVED');
+     event.data.transaction.reference = orderReference;
+     event.signature.properties = event.signature.properties.filter(
+@@ -179,24 +192,11 @@ describe('Wompi transaction webhook', () => {
+ 
+     await handler({ method: 'POST', headers: {}, body: event }, res);
+ 
+-    expect(res.statusCode).toBe(200);
+-    expect(rpc).toHaveBeenNthCalledWith(
+-      1,
+-      'lookup_payment_link_session_by_reference',
+-      { p_internal_reference: orderReference },
+-    );
+-    expect(rpc).toHaveBeenNthCalledWith(
+-      2,
+-      'process_verified_wompi_event',
+-      expect.objectContaining({
+-        p_reference: orderReference,
+-        p_provider_transaction_reference: orderReference,
+-      }),
+-    );
+-    expect(payment.status).toBe('paid');
++    expect(res.statusCode).toBe(422);
++    expect(rpc).not.toHaveBeenCalled();
+   });
+ 
+-  it('correlates by signed transaction.reference when payment_link_id is absent', async () => {
++  it('does not correlate by signed transaction.reference when payment_link_id is absent', async () => {
+     const event = signedEvent('APPROVED');
+     event.data.transaction.reference = orderReference;
+     delete event.data.transaction.payment_link_id;
+@@ -208,20 +208,8 @@ describe('Wompi transaction webhook', () => {
+ 
+     await handler({ method: 'POST', headers: {}, body: event }, res);
+ 
+-    expect(res.statusCode).toBe(200);
+-    expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
+-      1,
+-      'lookup_payment_link_session_by_reference',
+-      { p_internal_reference: orderReference },
+-    );
+-    expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
+-      2,
+-      'process_verified_wompi_event',
+-      expect.objectContaining({
+-        p_reference: orderReference,
+-        p_provider_transaction_reference: orderReference,
+-      }),
+-    );
++    expect(res.statusCode).toBe(422);
++    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+   });
+ 
+   it('rejects when neither correlation property is signed before any lookup', async () => {
+@@ -241,7 +229,7 @@ describe('Wompi transaction webhook', () => {
+     expect(warningSpy).toHaveBeenCalledWith('wompi_webhook', expect.objectContaining({
+       signature_validation: 'passed',
+       stage: 'correlation',
+-      reason_code: 'correlation_reference_missing_or_unsigned',
++      reason_code: 'signed_payment_link_id_missing',
+       result: 'rejected',
+       http_status: 422,
+     }));
+@@ -258,6 +246,30 @@ describe('Wompi transaction webhook', () => {
+     expect(rpc.mock.calls.map(([name]) => name)).toEqual(['lookup_payment_link_session']);
+   });
+ 
++  it('does not use a different signed transaction reference to override the matched payment link', async () => {
++    const event = signedEvent('APPROVED');
++    event.data.transaction.reference = 'different-attempt-reference';
++    signEvent(event);
++    const res = makeResponse();
++
++    await handler({ method: 'POST', headers: {}, body: event }, res);
++
++    expect(res.statusCode).toBe(200);
++    expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
++      1,
++      'lookup_payment_link_session',
++      { p_provider_session_id: paymentLinkId },
++    );
++    expect(supabaseAdmin!.rpc).toHaveBeenNthCalledWith(
++      2,
++      'process_verified_wompi_event',
++      expect.objectContaining({
++        p_reference: orderReference,
++        p_provider_transaction_reference: 'different-attempt-reference',
++      }),
++    );
++  });
++
+   it('does not process when the payment-link lookup RPC fails', async () => {
+     const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+     rpc.mockResolvedValueOnce({ data: null, error: { code: 'RPC_ERROR' } });
+@@ -293,7 +305,7 @@ describe('Wompi transaction webhook', () => {
+     signEvent(event);
+     const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+     rpc.mockResolvedValueOnce({
+-      data: { status: 'matched', reference: internalReference },
++      data: matchedSession(internalReference),
+       error: null,
+     });
+     rpc.mockResolvedValueOnce({ data: 'applied', error: null });
+@@ -335,11 +347,31 @@ describe('Wompi transaction webhook', () => {
+   });
+ 
+   it.each([
+-    ['expired', Math.floor(Date.now() / 1000) - 48 * 60 * 60 - 1],
+-    ['too far in the future', Math.floor(Date.now() / 1000) + 5 * 60 + 1],
+-  ] as const)('rejects a %s signed timestamp before any database call', async (_case, timestamp) => {
++    ['inside the future-skew window', 299, 200],
++    ['on the future-skew boundary', 300, 200],
++    ['outside the future-skew window', 301, 400],
++  ] as const)('enforces the deterministic timestamp window %s', async (_case, futureSeconds, status) => {
++    vi.useFakeTimers();
++    try {
++      vi.setSystemTime(new Date('2026-10-16T12:00:00.000Z'));
++      const event = signedEvent('APPROVED');
++      event.timestamp = Math.floor(Date.now() / 1000) + futureSeconds;
++      signEvent(event);
++      const res = makeResponse();
++
++      await handler({ method: 'POST', headers: {}, body: event }, res);
++
++      expect(res.statusCode).toBe(status);
++      if (status === 400) expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
++      else expect(supabaseAdmin!.rpc).toHaveBeenCalled();
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++
++  it('rejects an expired signed timestamp before any database call', async () => {
+     const event = signedEvent('APPROVED');
+-    event.timestamp = timestamp;
++    event.timestamp = Math.floor(Date.now() / 1000) - 48 * 60 * 60 - 1;
+     signEvent(event);
+     const res = makeResponse();
+ 
+@@ -354,7 +386,7 @@ describe('Wompi transaction webhook', () => {
+     async (processingResult) => {
+       const rpc = supabaseAdmin!.rpc as ReturnType<typeof vi.fn>;
+       rpc.mockResolvedValueOnce({
+-        data: { status: 'matched', reference: orderReference },
++        data: matchedSession(orderReference),
+         error: null,
+       });
+       rpc.mockResolvedValueOnce({ data: processingResult, error: null });
+@@ -398,10 +430,46 @@ describe('Wompi transaction webhook', () => {
+     expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
+   });
+ 
++  it('processes a production event only with the Production host keys and event secret', async () => {
++    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
++    vi.stubEnv('WOMPI_PRODUCTION_API_BASE_URL', 'https://production.wompi.co/v1');
++    vi.stubEnv('WOMPI_PRODUCTION_PUBLIC_KEY', 'pub_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_PRIVATE_KEY', 'prv_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_EVENTS_SECRET', productionEventsSecret);
++    const event = signedEvent('APPROVED');
++    event.environment = 'prod';
++    signEvent(event, productionEventsSecret);
++    const res = makeResponse();
++
++    await handler({ method: 'POST', headers: {}, body: event }, res);
++
++    expect(res.statusCode).toBe(200);
++    expect(supabaseAdmin!.rpc).toHaveBeenCalledWith(
++      'process_verified_wompi_event',
++      expect.objectContaining({ p_provider_status: 'approved' }),
++    );
++  });
++
++  it('rejects a Sandbox event when Production is selected before any database call', async () => {
++    vi.stubEnv('WOMPI_ENVIRONMENT', 'production');
++    vi.stubEnv('WOMPI_PRODUCTION_API_BASE_URL', 'https://production.wompi.co/v1');
++    vi.stubEnv('WOMPI_PRODUCTION_PUBLIC_KEY', 'pub_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_PRIVATE_KEY', 'prv_prod_unit_test');
++    vi.stubEnv('WOMPI_PRODUCTION_EVENTS_SECRET', productionEventsSecret);
++    const event = signedEvent('APPROVED');
++    signEvent(event, productionEventsSecret);
++    const res = makeResponse();
++
++    await handler({ method: 'POST', headers: {}, body: event }, res);
++
++    expect(res.statusCode).toBe(400);
++    expect(supabaseAdmin!.rpc).not.toHaveBeenCalled();
++  });
++
+   it.each([
+     ['signature missing', 'signature_missing'],
+     ['signature invalid', 'signature_invalid'],
+-    ['correlation properties missing or unsigned', 'correlation_reference_missing_or_unsigned'],
++    ['signed payment link ID missing', 'signed_payment_link_id_missing'],
+     ['wrong environment or event type', 'environment_or_type_invalid'],
+     ['event outside the time window', 'event_outside_allowed_window'],
+   ])('logs stable safe observability for %s', async (caseName, expectedReason) => {
+@@ -414,7 +482,7 @@ describe('Wompi transaction webhook', () => {
+       delete event.signature;
+     } else if (caseName === 'signature invalid') {
+       event.signature.checksum = '0'.repeat(64);
+-    } else if (caseName === 'correlation properties missing or unsigned') {
++    } else if (caseName === 'signed payment link ID missing') {
+       event.signature.properties = event.signature.properties.filter(
+         (property: string) => property !== 'transaction.payment_link_id'
+           && property !== 'transaction.reference',
+@@ -453,6 +521,10 @@ describe('Wompi transaction webhook', () => {
+     event.data.transaction.id = 'TRANSACTION_ID_SENTINEL';
+     event.data.transaction.reference = 'EXTERNAL_REFERENCE_SENTINEL';
+     signEvent(event);
++    (supabaseAdmin!.rpc as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
++      data: matchedSession(event.data.transaction.reference),
++      error: null,
++    });
+     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+     const res = makeResponse();
+ 
+diff --git a/api/webhooks/wompi.ts b/api/webhooks/wompi.ts
+index 99e8f1923fd45967e57987baf56e47926a4c0df9..f5e5b49142e55ba72050f51215c708d316981b37 100644
+--- a/api/webhooks/wompi.ts
++++ b/api/webhooks/wompi.ts
+@@ -1,6 +1,7 @@
+ import { createHash, timingSafeEqual } from 'node:crypto';
+ import { Buffer } from 'node:buffer';
+ import { jsonError, jsonResponse } from '../../lib/api-helpers/response.ts';
++import { getWompiConfig } from '../lib/wompi-config.ts';
+ 
+ const MAX_WEBHOOK_BODY_BYTES = 65_536;
+ const MAX_EVENT_AGE_MS = 48 * 60 * 60 * 1000;
+@@ -158,14 +159,15 @@ export default async function handler(req: any, res: any) {
+   if (req.method !== 'POST') {
+     return rejectWebhook(req, res, 405, 'Método no permitido.', 'request', 'method_not_allowed');
+   }
+-  if (process.env.WOMPI_ENVIRONMENT !== 'sandbox' || !process.env.WOMPI_EVENTS_SECRET) {
++  const wompiConfig = getWompiConfig();
++  if (!wompiConfig) {
+     return rejectWebhook(
+       req,
+       res,
+       503,
+-      'El webhook de Wompi Sandbox no está configurado.',
++      'El webhook de Wompi no está configurado para el ambiente seleccionado.',
+       'configuration',
+-      'sandbox_webhook_not_configured',
++      'wompi_webhook_not_configured',
+     );
+   }
+ 
+@@ -187,7 +189,8 @@ export default async function handler(req: any, res: any) {
+   if (!event || typeof event !== 'object' || Array.isArray(event)) {
+     return rejectWebhook(req, res, 400, 'El evento no es válido.', 'event', 'invalid_event_shape');
+   }
+-  if (event.environment !== 'test' || event.event !== 'transaction.updated') {
++  const expectedEventEnvironment = wompiConfig.environment === 'sandbox' ? 'test' : 'prod';
++  if (event.environment !== expectedEventEnvironment || event.event !== 'transaction.updated') {
+     return rejectWebhook(
+       req,
+       res,
+@@ -208,7 +211,7 @@ export default async function handler(req: any, res: any) {
+     || typeof checksum !== 'string' || checksum.length === 0) {
+     return rejectWebhook(req, res, 401, 'La firma del evento no es válida.', 'signature', 'signature_missing');
+   }
+-  if (!verifyWompiEventChecksum(event, process.env.WOMPI_EVENTS_SECRET, headerChecksum)) {
++  if (!verifyWompiEventChecksum(event, wompiConfig.eventsSecret, headerChecksum)) {
+     return rejectWebhook(req, res, 401, 'La firma del evento no es válida.', 'signature', 'signature_invalid');
+   }
+ 
+@@ -263,14 +266,14 @@ export default async function handler(req: any, res: any) {
+     && /^[A-Za-z0-9_-]{1,120}$/.test(transaction.reference)
+     ? transaction.reference
+     : null;
+-  if (!providerSessionId && !attemptReferenceFromEvent) {
++  if (!providerSessionId) {
+     return rejectWebhook(
+       req,
+       res,
+       422,
+       'No se pudo correlacionar el pago.',
+       'correlation',
+-      'correlation_reference_missing_or_unsigned',
++      'signed_payment_link_id_missing',
+       'passed',
+       'transaction.updated',
+     );
+@@ -290,13 +293,9 @@ export default async function handler(req: any, res: any) {
+     );
+   }
+ 
+-  const lookupResult = providerSessionId
+-    ? await supabaseAdmin.rpc('lookup_payment_link_session', {
+-      p_provider_session_id: providerSessionId,
+-    })
+-    : await supabaseAdmin.rpc('lookup_payment_link_session_by_reference', {
+-      p_internal_reference: attemptReferenceFromEvent,
+-    });
++  const lookupResult = await supabaseAdmin.rpc('lookup_payment_link_session', {
++    p_provider_session_id: providerSessionId,
++  });
+   const { data: lookup, error: lookupError } = lookupResult;
+   if (lookupError) {
+     return rejectWebhook(
+@@ -328,6 +327,24 @@ export default async function handler(req: any, res: any) {
+     );
+   }
+   const internalReference = lookup.reference;
++  const expectedAmount = Number(lookup.expected_amount);
++  if (
++    !Number.isFinite(expectedAmount)
++    || !Number.isSafeInteger(Math.round(expectedAmount * 100))
++    || Math.round(expectedAmount * 100) !== amountInCents
++    || lookup.currency !== transaction.currency
++  ) {
++    return rejectWebhook(
++      req,
++      res,
++      422,
++      'El monto o moneda del evento no coincide con el pago esperado.',
++      'transaction',
++      'transaction_amount_or_currency_mismatch',
++      'passed',
++      'transaction.updated',
++    );
++  }
+   const providerTransactionReference = attemptReferenceFromEvent;
+ 
+   const eventFingerprint = createHash('sha256')
+diff --git a/docs/payments-future-integration.md b/docs/payments-future-integration.md
+index d8457d87cc5c714b5f7fc36882c8105fa20b4c4e..94575cbfd3186bb5db0db812df629a448882ea8a 100644
+--- a/docs/payments-future-integration.md
++++ b/docs/payments-future-integration.md
+@@ -1,29 +1,47 @@
+-# Integración futura de pagos
++# Integración de pagos Wompi
+ 
+-**Estado:** no implementada, no configurada y no conectada. El checkout actual no inicia pagos y el API no crea pedidos. No se acepta ni se registra información de tarjetas.
++**Estado al 2026-10-17:** el usuario confirma cinco pagos aprobados en Wompi Sandbox; se registran como **REALIZADOS** y no se repiten. Esta confirmación no aporta IDs, payloads ni SHA del deployment que los procesó, por lo que no permite auditar sus propiedades de firma. El candidato está integrado localmente sobre `b15039a` en un worktree aislado; no está activado ni publicado. No se iniciaron pagos adicionales, reenvíos, SQL, commit, push ni deploy.
+ 
+-## Requisitos antes de elegir proveedor
++La evidencia anterior de Sandbox no permite correlacionar aquí una transacción concreta. No inferir IDs, referencias ni contenido de eventos que no se hayan conservado.
+ 
+-- Aprobación comercial del proveedor y países/monedas soportados.
+-- Cuenta de pruebas y luego credenciales de producción guardadas solo en backend/CI protegido.
+-- Contrato de pedido persistido y transacción/RPC de creación idempotente.
+-- Estados permitidos y transición auditada para pending, paid, failed, cancelled y refunded.
+-- Política de conciliación, disputas, reembolsos y retención de datos.
++## Evidencia y pendientes Sandbox
++
++- **Aprobado:** cinco pagos realizados según confirmación del usuario; no repetirlos.
++- **Rechazado:** hay cobertura del evento `DECLINED` y del efecto SQL de rechazo sin pago aprobado ni consumo de inventario. Falta una transacción Sandbox controlada para comprobar el resultado de punta a punta.
++- **Pendiente:** hay cobertura de estado `PENDING` en el webhook y en reconciliación simulada; falta comprobar su transición persistida en staging.
++- **Duplicados/reintentos:** las pruebas SQL existentes cubren duplicado de evento y segunda aprobación sin segundo descuento de inventario. Falta confirmar el reenvío real del evento del mismo pago en staging.
++- **Webhook ausente:** la reconciliación autenticada al volver el usuario está implementada con cobertura mock. No existe recuperación automática cuando el usuario nunca vuelve ni una ruta operativa para consultar una transacción sin ID persistido.
++- **Monto/moneda incorrectos:** se rechazan antes del RPC; la referencia del proveedor es solo observabilidad, no correlación.
++
++No iniciar transacciones, reenviar eventos ni ejecutar pruebas SQL con escrituras sin aprobación previa.
+ 
+ ## Contratos locales
+ 
+-`src/types/providers.ts` define `PaymentProvider`, `PaymentWebhookVerifier` y `PaymentStatusUpdater`. Sus instancias configuradas son `null`; no hay SDK, endpoint de pago, webhook ni callback habilitado.
++`api/orders/[id]/payment-session.ts` crea Payment Links desde el backend usando el total persistido de la orden, sin enviar `reference` porque la guía oficial de Payment Links no documenta ese campo. `api/webhooks/wompi.ts` valida firma y ambiente y solo procesa cuando `transaction.payment_link_id` está firmado y coincide con el link persistido. La guía oficial de Eventos muestra que ese campo puede ser `null` y que las propiedades firmadas varían; en tal caso el handler rechaza el evento y no aprueba el pago. `transaction.reference` se conserva solo como dato externo de observabilidad.
++
++La reconciliación al retorno requiere que el usuario vuelva con `order_id` e ID de transacción. El servidor consulta `GET /v1/transactions/{id}` con llave privada, exige coincidencia del `payment_link_id` con el intento persistido y valida monto/moneda antes de invocar el RPC idempotente. El retorno y sus parámetros no son prueba por sí mismos.
++
++## Recuperación si el usuario no vuelve
+ 
+-Una implementación futura debe:
++No hay actualmente un job de conciliación ni un mecanismo que descubra una transacción sin webhook y sin ID previamente persistido. `GET /v1/transactions/{id}` requiere conocer ese ID; la documentación consultada no establece un endpoint que liste transacciones por `payment_link_id`. Los reintentos de webhook de Wompi (hasta tres, durante 24 horas) ayudan ante fallas temporales, pero no resuelven un evento permanentemente ausente o sin `payment_link_id` firmado.
++
++Procedimiento operativo mínimo propuesto, no implementado: localizar manualmente la transacción en el dashboard de Wompi Sandbox por link, confirmar ID, estado, importe, moneda y Payment Link; un operador autorizado ejecutaría después una futura ruta backend restringida que consulte ese ID con llave privada y use el mismo procesador. La ruta operativa no existe hoy; no usar edición SQL directa ni considerar `reference` prueba de vínculo. Si el dashboard no permite identificar inequívocamente el link, detenerse y dejar el pedido pendiente de revisión. Una alternativa automatizada requiere que Wompi documente una API de búsqueda/listado por link y aprobación de un job separado.
++
++La implementación debe conservar:
+ 
+ 1. Crear la intención desde backend usando el total recalculado en servidor y una clave de idempotencia.
+ 2. Mantener el estado inicial `pending`; nunca permitir que el navegador lo cambie a `paid`.
+ 3. Verificar la firma sobre el cuerpo original del webhook antes de aceptar eventos.
+-4. Comprobar proveedor, referencia, pedido, moneda, importe, timestamp y duplicados.
++4. Comprobar el ID firmado del Payment Link, pedido, moneda, importe, timestamp y duplicados; no usar `transaction.reference` para correlacionar.
+ 5. Actualizar pago/pedido dentro de una operación idempotente y registrar auditoría.
+ 6. No almacenar PAN, CVV ni secretos del proveedor en tablas o logs.
+-7. Probar aprobado, rechazado, reintento, evento duplicado, cancelación y reembolso en staging.
++7. Mantener Sandbox y Production aislados por URL, prefijo de llave, secreto de eventos y valor de `environment`.
++
++## Activación Live pendiente
+ 
+-## Activación futura
++1. Ejecutar el bloque SELECT de catálogo en la base principal `geapxdyyfmygqrqfnier` y contrastar tablas, funciones, constraints, índices, RLS y permisos. No aplicar migraciones ni copiar datos de staging.
++2. Aprobar por separado el lote Sandbox acotado. No repetir el pago aprobado existente.
++3. Revisar el diff local integrado sobre `b15039a`; el respaldo original y el diff integrado son artefactos separados con hashes reportados en la entrega.
++4. La configuración Live, webhook Live y deploy requieren aprobaciones futuras independientes; no son parte del trabajo actual.
+ 
+-No publicar una pasarela hasta que rotación, backup, historial, hardening/RLS y esquema de pedidos estén verificados en staging. No mostrar “Pago aprobado”, “Compra completada” o “Pago seguro” antes de una confirmación autenticada del proveedor.
++No activar cobros, configurar webhook Live ni cambiar variables remotas como parte del trabajo local actual.
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 6e1be793e33c85cb10e25c9dd5a643a178f06831..50db55e5d3dfcddedb1f3b812e489347f006dcec 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -41,7 +41,14 @@ import { recordAction } from "../lib/audit";
+ import { productSchema } from '../lib/schemas';
+ import { normalizeGuestCartEntries, resolveGuestCartEntries } from '../lib/cart-service';
+ import { getMyOrder, listMyOrders } from '../lib/order-service';
+-import { createPendingOrder, createShippingQuote, createWompiPaymentSession, type ShippingQuote } from '../lib/order-service';
++import {
++  createPendingOrder,
++  createShippingQuote,
++  createWompiPaymentSession,
++  reconcileWompiPayment,
++  type ShippingQuote,
++  type WompiReconciliationResult,
++} from '../lib/order-service';
+ import {
+   createLatestQuoteRequestTracker,
+   getCheckoutQuoteSummary,
+@@ -49,6 +56,7 @@ import {
+   runSingleFlight,
+   submitCheckoutPayment,
+ } from '../lib/checkout-quote-flow';
++import { getPaymentReturnDestination, isPaymentReturnPath, parsePaymentReturnParams } from '../lib/payment-return';
+ import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_TOTAL_IMAGES, normalizeProductSizes, normalizeProductSpecifications, submitAdminProductForm, validateProductForm } from '../lib/admin-product-form';
+ import { buildAdminProductPayload } from '../lib/admin-product-payload';
+ import { filterAdminProducts, type AdminProductStatusFilter } from '../lib/admin-product-list';
+@@ -62,7 +70,7 @@ import paymentMethodsImage from "../../logo medios de pago/payment-methods-trans
+ // ─── TYPES ───────────────────────────────────────────────────────────────────
+ 
+ type View =
+-  | "home" | "catalog" | "product" | "checkout"
++  | "home" | "catalog" | "product" | "checkout" | "payment-return"
+   | "login" | "register" | "account"
+   | "admin-login" | "admin" | "password-reset"
+   | "privacy" | "terms" | "shipping" | "returns" | "contact";
+@@ -72,6 +80,7 @@ function getInitialView(): View {
+   const { pathname, search } = window.location;
+   const query = new URLSearchParams(search);
+   const hash = new URLSearchParams(window.location.hash.slice(1));
++  if (isPaymentReturnPath(pathname)) return 'payment-return';
+   if (pathname === "/reset-password" || query.get("type") === "recovery" || hash.get("type") === "recovery") return "password-reset";
+   if (query.get("product")) return "product";
+   if (query.get("view") === "catalog") return "catalog";
+@@ -1496,7 +1505,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
+ }
+ 
+ function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => void }) {
+-  const maps: Record<Exclude<View, "home" | "catalog" | "product" | "checkout" | "login" | "register" | "account" | "admin-login" | "admin" | "password-reset">, { title: string; paragraph: string } > = {
++  const maps: Record<Exclude<View, "home" | "catalog" | "product" | "checkout" | "payment-return" | "login" | "register" | "account" | "admin-login" | "admin" | "password-reset">, { title: string; paragraph: string } > = {
+     privacy: {
+       title: "Política de privacidad",
+       paragraph: "Urban Sport Store recolecta la información necesaria para procesar tus pedidos, mejorar tu experiencia de compra y comunicarte con respecto a envíos, cambios, promociones y atención al cliente. Usamos tus datos solo para fines operativos y de servicio, nunca para terceros ajenos a la operación comercial. Tienes derecho a acceder, corregir, actualizar o solicitar la eliminación de tus datos personales de acuerdo con la normativa aplicable.",
+@@ -2388,7 +2397,9 @@ function LoginPage({ isRegister, onNavigate, onLogin, headerOffset }: {
+         setPassword("");
+         setName("");
+         setLegalConsent(false);
+-        onNavigate(profileAccess.isAdmin ? "admin" : "home");
++        const returnToPayment = typeof window !== 'undefined'
++          && parsePaymentReturnParams(window.location.search) !== null;
++        onNavigate(profileAccess.isAdmin ? "admin" : returnToPayment ? "payment-return" : "home");
+         return;
+       }
+ 
+@@ -2404,7 +2415,9 @@ function LoginPage({ isRegister, onNavigate, onLogin, headerOffset }: {
+       }
+       onLogin(user, profileAccess.isAdmin, profileAccess.role);
+       logAuthDiagnostic("login.redirect", { userId: user.id, email: user.email, sessionPresent: Boolean(signInResult.data.session), isAdmin: profileAccess.isAdmin, redirectTo: profileAccess.isAdmin ? "admin" : "home" });
+-      onNavigate(profileAccess.isAdmin ? "admin" : "home");
++      const returnToPayment = typeof window !== 'undefined'
++        && parsePaymentReturnParams(window.location.search) !== null;
++      onNavigate(profileAccess.isAdmin ? "admin" : returnToPayment ? "payment-return" : "home");
+     } catch (err) {
+       if (err instanceof ProfileAccessVerificationError) {
+         setError(isRegister
+@@ -4975,6 +4988,98 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+ 
+ // ─── APP ─────────────────────────────────────────────────────────────────────
+ 
++function PaymentReturnPage({
++  authReady,
++  isAuthenticated,
++  onNavigate,
++}: {
++  authReady: boolean;
++  isAuthenticated: boolean;
++  onNavigate: (view: View) => void;
++}) {
++  const [params] = useState(() => typeof window === 'undefined'
++    ? null
++    : parsePaymentReturnParams(window.location.search));
++  const [attempt, setAttempt] = useState(0);
++  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
++  const [result, setResult] = useState<WompiReconciliationResult | null>(null);
++  const [error, setError] = useState('');
++
++  useEffect(() => {
++    if (!authReady || !isAuthenticated || !params) return;
++    let isActive = true;
++    setStatus('loading');
++    setError('');
++    void reconcileWompiPayment(params.orderId, params.transactionId)
++      .then((reconciliation) => {
++        if (!isActive) return;
++        setResult(reconciliation);
++        setStatus('ready');
++      })
++      .catch((requestError: unknown) => {
++        if (!isActive) return;
++        setError(requestError instanceof Error
++          ? requestError.message
++          : 'No fue posible verificar el estado del pago.');
++        setStatus('error');
++      });
++    return () => { isActive = false; };
++  }, [authReady, isAuthenticated, params, attempt]);
++
++  const isPaid = result?.orderStatus === 'paid' && result.paymentStatus === 'approved';
++  const isPending = result?.transactionStatus === 'pending';
++  const isReview = result?.orderStatus === 'payment_review' || result?.reconciliation === 'review_required';
++
++  return (
++    <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-start justify-center gap-4 px-4 py-12">
++      <h1 className="text-2xl font-bold">Estado de tu pago</h1>
++      {!params ? (
++        <p role="alert" className="text-red-700">El retorno de Wompi no contiene identificadores válidos. Consulta tus pedidos desde tu cuenta.</p>
++      ) : !authReady ? (
++        <p role="status">Verificando tu sesión…</p>
++      ) : !isAuthenticated ? (
++        <>
++          <p>Inicia sesión para consultar el estado de tu pedido.</p>
++          <button type="button" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => onNavigate(getPaymentReturnDestination(false))}>
++            Iniciar sesión
++          </button>
++        </>
++      ) : status === 'loading' ? (
++        <p role="status">Consultando el estado directamente con Wompi…</p>
++      ) : status === 'error' ? (
++        <>
++          <p role="alert" className="text-red-700">{error}</p>
++          <p className="text-sm text-slate-600">El retorno del navegador no confirma el pago; puedes volver a consultar sin crear otro cobro.</p>
++          <button type="button" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => setAttempt((current) => current + 1)}>
++            Consultar de nuevo
++          </button>
++        </>
++      ) : (
++        <>
++          <p role="status" aria-live="polite" className={isPaid ? 'font-semibold text-emerald-700' : isReview ? 'font-semibold text-amber-700' : 'font-semibold text-slate-800'}>
++            {isPaid
++              ? 'Pago confirmado.'
++              : isReview
++                ? 'Pago recibido; el pedido requiere revisión antes de completar la entrega.'
++                : isPending
++                  ? 'El pago sigue pendiente de confirmación.'
++                  : 'Wompi no confirmó un pago aprobado.'}
++          </p>
++          <p className="text-sm text-slate-600">Estado del pedido: {result?.orderStatus}. Estado del pago: {result?.paymentStatus}.</p>
++          {!isPaid && (
++            <button type="button" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold" onClick={() => setAttempt((current) => current + 1)}>
++              Consultar de nuevo
++            </button>
++          )}
++          <button type="button" className="text-sm font-semibold text-slate-700 underline" onClick={() => onNavigate(getPaymentReturnDestination(isAuthenticated))}>
++            Ir a mis pedidos
++          </button>
++        </>
++      )}
++    </main>
++  );
++}
++
+ export default function App() {
+   const [view, setView] = useState<View>(getInitialView);
+   const [backendHomeAvailable, setBackendHomeAvailable] = useState<boolean | null>(null);
+@@ -5586,11 +5691,18 @@ export default function App() {
+ 
+       if (typeof window !== "undefined") {
+         const url = new URL(window.location.href);
++        const isReturningFromWompi = isPaymentReturnPath(url.pathname)
++          || parsePaymentReturnParams(url.search) !== null;
++        if (isReturningFromWompi && v !== 'login' && v !== 'payment-return') {
++          url.searchParams.delete('id');
++          url.searchParams.delete('order_id');
++        }
+         const routePaths: Record<View, string> = {
+           home: "/",
+           catalog: "/",
+           product: "/",
+           checkout: "/",
++          "payment-return": "/checkout/return",
+           login: "/login",
+           register: "/register",
+           "password-reset": "/reset-password",
+@@ -5809,6 +5921,13 @@ export default function App() {
+           onPaymentStarted={() => setCart([])}
+         />
+       )}
++      {view === "payment-return" && (
++        <PaymentReturnPage
++          authReady={authReady}
++          isAuthenticated={Boolean(authUser)}
++          onNavigate={navigate}
++        />
++      )}
+       {view === "login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
+       {view === "register" && <LoginPage isRegister={true} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
+       {view === "admin-login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
+diff --git a/src/app/admin-products-source.test.ts b/src/app/admin-products-source.test.ts
+index 1fc276bd9a18a17e4c6d1c2bdcdd83288c9292a8..7314f4c1a616cb07737c3eaf47edaf109c4acfed 100644
+--- a/src/app/admin-products-source.test.ts
++++ b/src/app/admin-products-source.test.ts
+@@ -11,7 +11,7 @@ describe('admin products table data source', () => {
+   });
+ 
+   it('routes only after profile access has been resolved and clears admin state on logout', () => {
+-    expect(appSource).toContain('onNavigate(profileAccess.isAdmin ? "admin" : "home")');
++    expect(appSource).toContain('onNavigate(profileAccess.isAdmin ? "admin" : returnToPayment ? "payment-return" : "home")');
+     expect(appSource).toContain('if (!isAdmin && view === "admin")');
+     expect(appSource).toContain('setAuthUser(null);');
+     expect(appSource).toContain('setIsAdmin(false);');
+diff --git a/src/lib/__tests__/payment-return.test.ts b/src/lib/__tests__/payment-return.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3dec59546f4025fca099e51acbee66e673cf6255
+--- /dev/null
++++ b/src/lib/__tests__/payment-return.test.ts
+@@ -0,0 +1,25 @@
++import { describe, expect, it } from 'vitest';
++import { getPaymentReturnDestination, isPaymentReturnPath, parsePaymentReturnParams } from '../payment-return';
++
++describe('Wompi payment return', () => {
++  it('accepts the transaction and order IDs from the allowlisted return parameters', () => {
++    expect(parsePaymentReturnParams('?id=1234-transaction_1&order_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))
++      .toEqual({ transactionId: '1234-transaction_1', orderId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
++  });
++
++  it.each([
++    '',
++    '?id=transaction-only',
++    '?id=unsafe%2Ftransaction&order_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
++    '?id=transaction&order_id=not-an-order',
++  ])('rejects incomplete or malformed query parameters: %s', (search) => {
++    expect(parsePaymentReturnParams(search)).toBeNull();
++  });
++
++  it('recognizes only the documented return route and chooses login when unauthenticated', () => {
++    expect(isPaymentReturnPath('/checkout/return')).toBe(true);
++    expect(isPaymentReturnPath('/checkout/return/other')).toBe(false);
++    expect(getPaymentReturnDestination(false)).toBe('login');
++    expect(getPaymentReturnDestination(true)).toBe('account');
++  });
++});
+\ No newline at end of file
+diff --git a/src/lib/order-service.ts b/src/lib/order-service.ts
+index d4ec3084297baf71e44a972ae600134e994cd2d8..2419d1e081f6c994214b9fd02226ce7927e97525 100644
+--- a/src/lib/order-service.ts
++++ b/src/lib/order-service.ts
+@@ -58,6 +58,13 @@ export async function createShippingQuote(input: {
+   return value as ShippingQuote;
+ }
+ 
++export interface WompiReconciliationResult {
++  transactionStatus: 'approved' | 'rejected' | 'voided' | 'error' | 'pending';
++  paymentStatus: 'pending' | 'approved' | 'rejected' | 'error';
++  orderStatus: 'pending_payment' | 'paid' | 'cancelled' | 'payment_review';
++  reconciliation: 'applied' | 'duplicate' | 'stale' | 'review_required';
++}
++
+ function isPersistedOrder(value: unknown): value is Order {
+   if (!value || typeof value !== 'object') return false;
+   const order = value as Partial<Order>;
+@@ -182,3 +189,31 @@ export async function getMyOrder(orderId: string): Promise<Order> {
+   }
+   return order;
+ }
++
++export async function reconcileWompiPayment(
++  orderId: string,
++  transactionId: string,
++): Promise<WompiReconciliationResult> {
++  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)
++    || !/^[A-Za-z0-9_-]{1,128}$/.test(transactionId)) {
++    throw new OrderServiceError(400, 'El retorno de Wompi no contiene identificadores válidos.');
++  }
++
++  const result = await request<unknown>(
++    `/orders/${encodeURIComponent(orderId)}?action=reconcile-payment`,
++    { method: 'POST', body: JSON.stringify({ transactionId }) },
++  );
++  if (!result || typeof result !== 'object') {
++    throw new OrderServiceError(503, 'No se recibió un estado de pago válido.');
++  }
++
++  const value = result as Partial<WompiReconciliationResult>;
++  if (!['approved', 'rejected', 'voided', 'error', 'pending'].includes(value.transactionStatus ?? '')
++    || !['pending', 'approved', 'rejected', 'error'].includes(value.paymentStatus ?? '')
++    || !['pending_payment', 'paid', 'cancelled', 'payment_review'].includes(value.orderStatus ?? '')
++    || !['applied', 'duplicate', 'stale', 'review_required'].includes(value.reconciliation ?? '')) {
++    throw new OrderServiceError(503, 'No se recibió un estado de pago válido.');
++  }
++
++  return value as WompiReconciliationResult;
++}
+diff --git a/src/lib/payment-return.ts b/src/lib/payment-return.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..85ef3247174f6b5bfdffbe6996151cc7b02157bb
+--- /dev/null
++++ b/src/lib/payment-return.ts
+@@ -0,0 +1,29 @@
++const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++const TRANSACTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
++
++export interface WompiReturnParams {
++  orderId: string;
++  transactionId: string;
++}
++
++export function isPaymentReturnPath(pathname: string): boolean {
++  return pathname === '/checkout/return';
++}
++
++export function parsePaymentReturnParams(search: string): WompiReturnParams | null {
++  const query = new URLSearchParams(search);
++  const orderId = query.get('order_id');
++  const transactionId = query.get('id');
++  if (
++    !orderId
++    || !ORDER_ID_PATTERN.test(orderId)
++    || !transactionId
++    || !TRANSACTION_ID_PATTERN.test(transactionId)
++  ) return null;
++
++  return { orderId, transactionId };
++}
++
++export function getPaymentReturnDestination(hasAuthenticatedUser: boolean): 'account' | 'login' {
++  return hasAuthenticatedUser ? 'account' : 'login';
++}
+\ No newline at end of file

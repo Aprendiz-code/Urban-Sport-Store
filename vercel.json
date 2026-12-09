@@ -1,0 +1,15 @@
+{
+  "rewrites": [
+    { "source": "/api/admin/product-images", "destination": "/api/admin/products?resource=product-image" },
+    { "source": "/api/shipping/estimate", "destination": "/api/shipping/quotes?resource=estimate" },
+    { "source": "/api/health", "destination": "/api/products?resource=health" },
+    { "source": "/api/shipping/destinations", "destination": "/api/shipping?resource=destinations" },
+    { "source": "/api/shipping/quotes", "destination": "/api/shipping?resource=quotes" },
+    { "source": "/api/shipping/rates", "destination": "/api/shipping?resource=rates" },
+    { "source": "/api/orders/:id/cancel", "destination": "/api/orders/:id?action=cancel" },
+    { "source": "/api/orders/:id/payment-session", "destination": "/api/orders/:id?action=payment-session" },
+    { "source": "/api/orders/:id/payment-status", "destination": "/api/orders/:id?action=payment-status" },
+    { "source": "/api/orders/:id/requote", "destination": "/api/orders/:id?action=requote" },
+    { "source": "/((?!api).*)", "destination": "/index.html" }
+  ]
+}

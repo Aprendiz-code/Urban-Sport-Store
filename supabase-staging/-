@@ -1,0 +1,3642 @@
+
+
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+
+CREATE SCHEMA IF NOT EXISTS "public";
+
+
+ALTER SCHEMA "public" OWNER TO "pg_database_owner";
+
+
+COMMENT ON SCHEMA "public" IS 'standard public schema';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_upsert_coordinadora_shipping_rate"("p_actor_id" "uuid", "p_rate_id" "uuid", "p_rate" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+	v_rate public.shipping_rates%ROWTYPE;
+	v_before jsonb;
+	v_action text;
+	v_actor_role text;
+BEGIN
+	IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+		RAISE EXCEPTION 'Only the authorized backend may manage shipping rates'
+			USING ERRCODE = '42501';
+	END IF;
+
+	SELECT profile.role
+	INTO v_actor_role
+	FROM public.profiles AS profile
+	WHERE profile.id = p_actor_id
+		AND profile.is_active IS TRUE;
+	IF NOT FOUND OR v_actor_role <> 'OWNER' THEN
+		RAISE EXCEPTION 'Only an active store owner may manage shipping rates'
+			USING ERRCODE = '42501';
+	END IF;
+
+	IF p_rate IS NULL
+		OR jsonb_typeof(p_rate) IS DISTINCT FROM 'object'
+		OR p_rate ->> 'carrier' IS DISTINCT FROM 'coordinadora'
+		OR (p_rate ->> 'origin_code') !~ '^[0-9]{8}$'
+		OR (p_rate ->> 'destination_code') !~ '^[0-9]{8}$'
+		OR (p_rate ->> 'route_category') NOT IN ('Local', 'Regional', 'Nacional', 'Zonal', 'Otros', 'Destinos especiales')
+		OR (p_rate ->> 'handling_type') NOT IN ('percentage', 'fixed')
+		OR (p_rate ->> 'handling_basis') NOT IN ('declared_value', 'per_guide')
+		OR (p_rate ->> 'handling_rounding') NOT IN ('exact', 'nearest_peso', 'up_peso', 'down_peso')
+		OR (p_rate ->> 'tax_status') NOT IN ('included', 'excluded', 'unspecified') THEN
+		RAISE EXCEPTION 'Invalid Coordinadora shipping rate'
+			USING ERRCODE = '22023';
+	END IF;
+
+	IF p_rate_id IS NULL THEN
+		v_action := 'created';
+		INSERT INTO public.shipping_rates (
+			carrier, origin_code, origin_city, origin_department,
+			destination_code, destination_city, destination_department, route_category,
+			min_billable_weight_grams, max_billable_weight_grams, base_rate_cop,
+			handling_type, handling_value, handling_basis, handling_rounding, tax_status,
+			estimated_delivery_business_days, valid_from, valid_until, is_active,
+			created_by, updated_by
+		)
+		VALUES (
+			p_rate ->> 'carrier', p_rate ->> 'origin_code', p_rate ->> 'origin_city', p_rate ->> 'origin_department',
+			p_rate ->> 'destination_code', p_rate ->> 'destination_city', p_rate ->> 'destination_department', p_rate ->> 'route_category',
+			(p_rate ->> 'min_billable_weight_grams')::integer, (p_rate ->> 'max_billable_weight_grams')::integer,
+			(p_rate ->> 'base_rate_cop')::numeric, p_rate ->> 'handling_type', (p_rate ->> 'handling_value')::numeric,
+			p_rate ->> 'handling_basis', p_rate ->> 'handling_rounding', p_rate ->> 'tax_status',
+			(p_rate ->> 'estimated_delivery_business_days')::integer, (p_rate ->> 'valid_from')::date,
+			(p_rate ->> 'valid_until')::date, (p_rate ->> 'is_active')::boolean, p_actor_id, p_actor_id
+		) RETURNING * INTO v_rate;
+	ELSE
+		SELECT rate.* INTO v_rate
+		FROM public.shipping_rates AS rate
+		WHERE rate.id = p_rate_id
+			AND rate.carrier = 'coordinadora'
+		FOR UPDATE;
+		IF NOT FOUND THEN
+			RETURN jsonb_build_object('rate', NULL);
+		END IF;
+		v_before := to_jsonb(v_rate);
+		v_action := 'updated';
+		UPDATE public.shipping_rates
+		SET origin_code = p_rate ->> 'origin_code',
+				origin_city = p_rate ->> 'origin_city',
+				origin_department = p_rate ->> 'origin_department',
+				destination_code = p_rate ->> 'destination_code',
+				destination_city = p_rate ->> 'destination_city',
+				destination_department = p_rate ->> 'destination_department',
+				route_category = p_rate ->> 'route_category',
+				min_billable_weight_grams = (p_rate ->> 'min_billable_weight_grams')::integer,
+				max_billable_weight_grams = (p_rate ->> 'max_billable_weight_grams')::integer,
+				base_rate_cop = (p_rate ->> 'base_rate_cop')::numeric,
+				handling_type = p_rate ->> 'handling_type',
+				handling_value = (p_rate ->> 'handling_value')::numeric,
+				handling_basis = p_rate ->> 'handling_basis',
+				handling_rounding = p_rate ->> 'handling_rounding',
+				tax_status = p_rate ->> 'tax_status',
+				estimated_delivery_business_days = (p_rate ->> 'estimated_delivery_business_days')::integer,
+				valid_from = (p_rate ->> 'valid_from')::date,
+				valid_until = (p_rate ->> 'valid_until')::date,
+				is_active = (p_rate ->> 'is_active')::boolean,
+				updated_by = p_actor_id,
+				updated_at = pg_catalog.clock_timestamp()
+		WHERE id = p_rate_id
+		RETURNING * INTO v_rate;
+	END IF;
+
+	INSERT INTO public.shipping_rate_audit (rate_id, actor_id, action, before_snapshot, after_snapshot)
+	VALUES (v_rate.id, p_actor_id, v_action, v_before, to_jsonb(v_rate));
+
+	RETURN jsonb_build_object('rate', to_jsonb(v_rate));
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."admin_upsert_coordinadora_shipping_rate"("p_actor_id" "uuid", "p_rate_id" "uuid", "p_rate" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cancel_pending_order"("p_order_id" "uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_status text;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may cancel pending orders'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT order_row.status
+  INTO v_status
+  FROM public.orders AS order_row
+  WHERE order_row.id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order not found'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_status <> 'pending_payment' THEN
+    RAISE EXCEPTION 'Only pending_payment orders can be cancelled'
+      USING ERRCODE = '55000';
+  END IF;
+
+  UPDATE public.orders
+  SET status = 'cancelled'
+  WHERE id = p_order_id;
+
+  UPDATE public.inventory_reservations
+  SET status = 'released'
+  WHERE order_id = p_order_id
+    AND status = 'active';
+
+  RETURN jsonb_build_object('id', p_order_id, 'status', 'cancelled');
+END;
+$$;
+
+
+ALTER FUNCTION "public"."cancel_pending_order"("p_order_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."claim_payment_session"("p_order_id" "uuid", "p_user_id" "uuid", "p_claim_token" "uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_quote public.shipping_quotes%ROWTYPE;
+  v_attempt_found boolean := false;
+  v_attempt_count integer;
+  v_item_count integer;
+  v_attempt_number integer;
+  v_now timestamptz := pg_catalog.clock_timestamp();
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may claim payment sessions'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_order_id IS NULL OR p_user_id IS NULL OR p_claim_token IS NULL THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'invalid_request');
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_order_id::text, 120120)
+  );
+
+  SELECT order_row.* INTO v_order
+  FROM public.orders AS order_row
+  WHERE order_row.id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_order.user_id IS DISTINCT FROM p_user_id
+    OR v_order.status <> 'pending_payment' OR v_order.expires_at <= v_now THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'order_unavailable');
+  END IF;
+
+  PERFORM attempt.id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = p_order_id
+  ORDER BY attempt.attempt_number, attempt.id
+  FOR UPDATE;
+
+  SELECT attempt.* INTO v_attempt
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = p_order_id
+    AND attempt.status IN ('created', 'pending')
+  ORDER BY attempt.attempt_number DESC, attempt.id
+  LIMIT 1;
+  v_attempt_found := FOUND;
+
+  SELECT pg_catalog.count(*) INTO v_attempt_count
+  FROM public.payments AS payment
+  WHERE payment.order_id = p_order_id;
+  IF v_attempt_count <> 1 THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'payment_unavailable');
+  END IF;
+
+  SELECT payment.* INTO v_payment
+  FROM public.payments AS payment
+  WHERE payment.order_id = p_order_id
+  FOR UPDATE;
+
+  IF v_payment.amount <> v_order.total OR v_payment.currency <> v_order.currency
+    OR v_payment.status = 'approved' OR (v_attempt_found AND v_payment.status <> 'pending') THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'payment_unavailable');
+  END IF;
+
+  SELECT quote.* INTO v_quote
+  FROM public.shipping_quotes AS quote
+  WHERE quote.id = v_order.shipping_quote_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_quote.status <> 'consumed'
+    OR v_quote.consumed_order_id IS DISTINCT FROM p_order_id
+    OR v_quote.expires_at <= v_now THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'quote_expired');
+  END IF;
+
+  IF v_attempt_found AND v_attempt.session_state = 'outcome_unknown' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'outcome_unknown', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  PERFORM reservation.id
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = p_order_id
+  ORDER BY reservation.product_id, reservation.id
+  FOR UPDATE;
+
+  PERFORM product.id
+  FROM public.products AS product
+  JOIN public.order_items AS item ON item.product_id = product.id
+  WHERE item.order_id = p_order_id
+  ORDER BY product.id
+  FOR UPDATE OF product;
+
+  SELECT pg_catalog.count(*) INTO v_item_count
+  FROM public.order_items AS item
+  WHERE item.order_id = p_order_id;
+
+  IF v_item_count = 0
+    OR EXISTS (
+      SELECT 1 FROM public.order_items AS item
+      LEFT JOIN public.inventory_reservations AS reservation
+        ON reservation.order_id = item.order_id AND reservation.product_id = item.product_id
+      WHERE item.order_id = p_order_id
+        AND (reservation.id IS NULL OR reservation.status <> 'active'
+          OR reservation.expires_at <= v_now OR reservation.quantity <> item.quantity)
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.inventory_reservations AS reservation
+      LEFT JOIN public.order_items AS item
+        ON item.order_id = reservation.order_id AND item.product_id = reservation.product_id
+      WHERE reservation.order_id = p_order_id AND item.id IS NULL
+    ) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'reservation_unavailable');
+  END IF;
+
+  IF NOT v_attempt_found AND v_payment.status IN ('rejected', 'error') THEN
+    UPDATE public.payments SET status = 'pending' WHERE id = v_payment.id;
+    v_payment.status := 'pending';
+  END IF;
+
+  IF NOT v_attempt_found THEN
+    SELECT COALESCE(pg_catalog.max(attempt.attempt_number), 0) + 1 INTO v_attempt_number
+    FROM public.payment_attempts AS attempt
+    WHERE attempt.order_id = p_order_id;
+    INSERT INTO public.payment_attempts (
+      order_id, payment_id, reference, attempt_number, status, expected_amount, currency
+    ) VALUES (
+      p_order_id, v_payment.id,
+      'sess_' || pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', ''),
+      v_attempt_number, 'created', v_payment.amount, v_payment.currency
+    ) RETURNING * INTO v_attempt;
+  ELSIF v_attempt.payment_id <> v_payment.id
+    OR v_attempt.expected_amount <> v_payment.amount
+    OR v_attempt.currency <> v_payment.currency THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'attempt_unavailable');
+  END IF;
+
+  IF v_attempt.session_state = 'ready' THEN
+    IF v_attempt.checkout_expires_at > v_now THEN
+      RETURN pg_catalog.jsonb_build_object(
+        'status', 'ready', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference,
+        'checkout_url', v_attempt.checkout_url, 'checkout_expires_at', v_attempt.checkout_expires_at
+      );
+    END IF;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'conflict', 'reason', 'session_expired',
+      'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  IF v_attempt.session_state = 'creating' THEN
+    IF v_attempt.session_claim_expires_at > v_now THEN
+      RETURN pg_catalog.jsonb_build_object(
+        'status', 'in_progress', 'attempt_id', v_attempt.id,
+        'reference', v_attempt.reference, 'claim_expires_at', v_attempt.session_claim_expires_at
+      );
+    END IF;
+    UPDATE public.payment_attempts
+    SET session_state = 'outcome_unknown', session_claim_token = NULL,
+        session_claim_expires_at = NULL, session_error_code = 'claim_expired',
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id
+    RETURNING * INTO v_attempt;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'outcome_unknown', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  IF v_attempt.session_state = 'failed' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'conflict', 'reason', 'session_failed',
+      'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  UPDATE public.payment_attempts
+  SET session_state = 'creating', session_claim_token = p_claim_token,
+      session_claim_expires_at = v_now + interval '2 minutes', session_error_code = NULL,
+      updated_at = pg_catalog.clock_timestamp()
+  WHERE id = v_attempt.id
+  RETURNING * INTO v_attempt;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status', 'claimed', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference,
+    'attempt_number', v_attempt.attempt_number, 'expected_amount', v_attempt.expected_amount,
+    'currency', v_attempt.currency, 'claim_token', v_attempt.session_claim_token,
+    'claim_expires_at', v_attempt.session_claim_expires_at
+  );
+END;
+$$;
+
+
+ALTER FUNCTION "public"."claim_payment_session"("p_order_id" "uuid", "p_user_id" "uuid", "p_claim_token" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."complete_payment_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_quote public.shipping_quotes%ROWTYPE;
+  v_order_id uuid;
+  v_now timestamptz := pg_catalog.clock_timestamp();
+  v_reservation_valid boolean;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may complete payment sessions'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_attempt_id IS NULL OR p_claim_token IS NULL OR p_outcome IS NULL
+    OR p_outcome NOT IN ('ready', 'retryable', 'outcome_unknown', 'failed')
+    OR (p_transaction_id IS NOT NULL AND pg_catalog.length(p_transaction_id) NOT BETWEEN 1 AND 128)
+    OR (p_outcome = 'ready' AND (
+      p_checkout_url IS NULL OR pg_catalog.length(p_checkout_url) NOT BETWEEN 9 AND 2048
+      OR p_checkout_url !~ '^https://[^[:space:]]+$' OR p_expires_at IS NULL OR p_expires_at <= v_now
+    ))
+    OR (p_outcome <> 'ready' AND (p_checkout_url IS NOT NULL OR p_expires_at IS NOT NULL))
+    OR (p_outcome IN ('retryable', 'failed') AND p_transaction_id IS NOT NULL) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'invalid_outcome');
+  END IF;
+
+  SELECT attempt.order_id INTO v_order_id
+  FROM public.payment_attempts AS attempt WHERE attempt.id = p_attempt_id;
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'claim_obsolete');
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_order_id::text, 120120)
+  );
+
+  SELECT order_row.* INTO v_order
+  FROM public.orders AS order_row WHERE order_row.id = v_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'order_unavailable');
+  END IF;
+
+  PERFORM attempt.id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = v_order_id
+  ORDER BY attempt.attempt_number, attempt.id
+  FOR UPDATE;
+
+  SELECT attempt.* INTO v_attempt
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.id = p_attempt_id AND attempt.order_id = v_order_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_attempt.session_state <> 'creating'
+    OR v_attempt.session_claim_token IS DISTINCT FROM p_claim_token
+    OR v_attempt.session_claim_expires_at <= v_now THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'claim_obsolete');
+  END IF;
+
+  SELECT payment.* INTO v_payment
+  FROM public.payments AS payment
+  WHERE payment.id = v_attempt.payment_id AND payment.order_id = v_order_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'payment_unavailable');
+  END IF;
+
+  SELECT quote.* INTO v_quote
+  FROM public.shipping_quotes AS quote WHERE quote.id = v_order.shipping_quote_id FOR UPDATE;
+
+  PERFORM reservation.id
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = v_order_id
+  ORDER BY reservation.product_id, reservation.id
+  FOR UPDATE;
+
+  PERFORM product.id
+  FROM public.products AS product
+  JOIN public.order_items AS item ON item.product_id = product.id
+  WHERE item.order_id = v_order_id
+  ORDER BY product.id
+  FOR UPDATE OF product;
+
+  SELECT pg_catalog.count(*) > 0
+    AND NOT EXISTS (
+      SELECT 1 FROM public.order_items AS item
+      LEFT JOIN public.inventory_reservations AS reservation
+        ON reservation.order_id = item.order_id AND reservation.product_id = item.product_id
+      WHERE item.order_id = v_order_id
+        AND (reservation.id IS NULL OR reservation.status <> 'active'
+          OR reservation.expires_at <= v_now OR reservation.quantity <> item.quantity)
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.inventory_reservations AS reservation
+      LEFT JOIN public.order_items AS item
+        ON item.order_id = reservation.order_id AND item.product_id = reservation.product_id
+      WHERE reservation.order_id = v_order_id AND item.id IS NULL
+    )
+  INTO v_reservation_valid
+  FROM public.order_items AS item WHERE item.order_id = v_order_id;
+  v_reservation_valid := COALESCE(v_reservation_valid, false);
+
+  IF p_outcome = 'ready' AND (
+    v_order.status <> 'pending_payment' OR v_order.expires_at <= v_now
+    OR v_payment.status <> 'pending' OR v_payment.amount <> v_order.total
+    OR v_payment.currency <> v_order.currency OR NOT v_reservation_valid
+    OR v_quote.id IS NULL OR v_quote.status <> 'consumed'
+    OR v_quote.consumed_order_id IS DISTINCT FROM v_order_id OR v_quote.expires_at <= v_now
+  ) THEN
+    UPDATE public.payment_attempts
+    SET session_state = 'outcome_unknown', session_claim_token = NULL,
+        session_claim_expires_at = NULL, session_created_at = v_now,
+        session_error_code = CASE
+          WHEN v_quote.id IS NULL OR v_quote.status <> 'consumed'
+            OR v_quote.consumed_order_id IS DISTINCT FROM v_order_id OR v_quote.expires_at <= v_now
+            THEN 'quote_unavailable'
+          ELSE 'reservation_invalid'
+        END,
+        transaction_id = COALESCE(transaction_id, p_transaction_id),
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'outcome_unknown', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  IF p_outcome = 'ready' THEN
+    UPDATE public.payment_attempts
+    SET session_state = 'ready', session_claim_token = NULL, session_claim_expires_at = NULL,
+        checkout_url = p_checkout_url, checkout_expires_at = p_expires_at,
+        session_created_at = v_now, session_error_code = NULL,
+        transaction_id = COALESCE(transaction_id, p_transaction_id), updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'ready', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference,
+      'checkout_url', p_checkout_url, 'checkout_expires_at', p_expires_at
+    );
+  END IF;
+
+  IF p_outcome = 'outcome_unknown' THEN
+    UPDATE public.payment_attempts
+    SET session_state = 'outcome_unknown', session_claim_token = NULL,
+        session_claim_expires_at = NULL,
+        session_created_at = CASE WHEN p_transaction_id IS NULL THEN session_created_at ELSE v_now END,
+        session_error_code = 'provider_outcome_unknown',
+        transaction_id = COALESCE(transaction_id, p_transaction_id), updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'outcome_unknown', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  IF p_outcome = 'retryable' THEN
+    UPDATE public.payment_attempts
+    SET session_state = 'retryable', session_claim_token = NULL,
+        session_claim_expires_at = NULL, checkout_url = NULL, checkout_expires_at = NULL,
+        session_error_code = 'provider_retryable', updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'retryable', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+    );
+  END IF;
+
+  UPDATE public.payment_attempts
+  SET status = 'error', session_state = 'failed', session_claim_token = NULL,
+      session_claim_expires_at = NULL, checkout_url = NULL, checkout_expires_at = NULL,
+      session_error_code = 'provider_rejected', updated_at = pg_catalog.clock_timestamp()
+  WHERE id = v_attempt.id;
+  RETURN pg_catalog.jsonb_build_object(
+    'status', 'failed', 'attempt_id', v_attempt.id, 'reference', v_attempt.reference
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."complete_payment_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."complete_payment_session_with_provider_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone, "p_provider_session_id" "text", "p_provider_session_type" "text", "p_provider_session_expires_at" timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_result jsonb;
+  v_constraint_name text;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may complete provider sessions'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF (
+    p_provider_session_id IS NULL
+    AND (
+      p_provider_session_type IS NOT NULL
+      OR p_provider_session_expires_at IS NOT NULL
+    )
+  ) OR (
+    p_provider_session_id IS NOT NULL
+    AND (
+      p_provider_session_id !~ '^[A-Za-z0-9_-]{1,128}$'
+      OR p_provider_session_type IS DISTINCT FROM 'payment_link'
+      OR p_provider_session_expires_at IS NULL
+    )
+  ) OR (
+    p_outcome = 'ready'
+    AND (
+      p_provider_session_id IS NULL
+      OR p_provider_session_expires_at IS DISTINCT FROM p_expires_at
+    )
+  ) OR (
+    p_outcome NOT IN ('ready', 'outcome_unknown')
+    AND p_provider_session_id IS NOT NULL
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'conflict',
+      'reason', 'invalid_provider_session'
+    );
+  END IF;
+
+  BEGIN
+    v_result := public.complete_payment_session(
+      p_attempt_id,
+      p_claim_token,
+      p_outcome,
+      p_transaction_id,
+      p_checkout_url,
+      p_expires_at
+    );
+
+    IF v_result ->> 'status' IN ('ready', 'outcome_unknown')
+      AND p_provider_session_id IS NOT NULL THEN
+      UPDATE public.payment_attempts
+      SET provider_session_id = p_provider_session_id,
+          provider_session_type = p_provider_session_type,
+          provider_session_expires_at = p_provider_session_expires_at,
+          updated_at = pg_catalog.clock_timestamp()
+      WHERE id = p_attempt_id
+        AND session_state = v_result ->> 'status';
+    END IF;
+
+    RETURN v_result;
+  EXCEPTION
+    WHEN unique_violation THEN
+      GET STACKED DIAGNOSTICS v_constraint_name = CONSTRAINT_NAME;
+      IF v_constraint_name <> 'payment_attempts_provider_session_id_key' THEN
+        RAISE;
+      END IF;
+      RETURN pg_catalog.jsonb_build_object(
+        'status', 'conflict',
+        'reason', 'provider_session_already_recorded'
+      );
+  END;
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."complete_payment_session_with_provider_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone, "p_provider_session_id" "text", "p_provider_session_type" "text", "p_provider_session_expires_at" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."confirm_pending_order_requote"("p_order_id" "uuid", "p_user_id" "uuid", "p_shipping_quote_id" "uuid", "p_destination_code" "text", "p_address" "jsonb", "p_items" "jsonb", "p_confirmed_total" numeric, "p_expected_updated_at" timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_now timestamptz := pg_catalog.clock_timestamp();
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_quote public.shipping_quotes%ROWTYPE;
+  v_old_quote public.shipping_quotes%ROWTYPE;
+  v_rate public.shipping_rates%ROWTYPE;
+  v_item public.order_items%ROWTYPE;
+  v_product public.products%ROWTYPE;
+  v_product_snapshot jsonb;
+  v_old_attempt_ids jsonb;
+  v_subtotal numeric(12,2) := 0;
+  v_shipping numeric(12,2) := 0;
+  v_total numeric(12,2);
+  v_other_reserved integer;
+  v_billable_weight numeric;
+  v_handling numeric;
+  v_package_count integer := 0;
+  v_total_billable_weight numeric := 0;
+  v_rate_snapshot jsonb;
+  v_item_count integer;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may reprice pending orders'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_order_id IS NULL OR p_user_id IS NULL OR p_shipping_quote_id IS NULL
+    OR p_destination_code IS NULL OR p_destination_code !~ '^[0-9]{8}$'
+    OR jsonb_typeof(p_address) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(p_items) IS DISTINCT FROM 'array'
+    OR jsonb_array_length(p_items) NOT BETWEEN 1 AND 20
+    OR p_confirmed_total IS NULL OR p_confirmed_total < 0
+    OR p_expected_updated_at IS NULL THEN
+    RAISE EXCEPTION 'Invalid pending-order reprice request'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_address ->> 'country' IS DISTINCT FROM 'CO'
+    OR NOT (p_address ?& ARRAY[
+      'recipientName', 'addressLine1', 'city', 'state',
+      'postalCode', 'country', 'phone'
+    ])
+    OR EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(p_items) AS requested(value)
+      WHERE jsonb_typeof(requested.value) IS DISTINCT FROM 'object'
+        OR jsonb_typeof(requested.value -> 'productId') IS DISTINCT FROM 'string'
+        OR (requested.value ->> 'productId')
+          !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        OR jsonb_typeof(requested.value -> 'quantity') IS DISTINCT FROM 'number'
+        OR (requested.value ->> 'quantity') !~ '^[1-9][0-9]*$'
+        OR (requested.value ->> 'quantity')::integer NOT BETWEEN 1 AND 20
+    )
+    OR (
+      SELECT count(DISTINCT requested.value ->> 'productId')
+      FROM jsonb_array_elements(p_items) AS requested(value)
+    ) <> jsonb_array_length(p_items) THEN
+    RAISE EXCEPTION 'Invalid address or cart'
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_order_id::text, 120120)
+  );
+
+  SELECT * INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_order.user_id IS DISTINCT FROM p_user_id
+    OR v_order.status <> 'pending_payment'
+    OR v_order.expires_at <= v_now
+    OR v_order.updated_at IS DISTINCT FROM p_expected_updated_at THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'order_unavailable');
+  END IF;
+
+  PERFORM attempt.id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = p_order_id
+  ORDER BY attempt.attempt_number, attempt.id
+  FOR UPDATE;
+
+  IF EXISTS (
+    SELECT 1 FROM public.payment_attempts
+    WHERE order_id = p_order_id
+      AND (status IN ('created', 'pending')
+        OR session_state IN ('creating', 'outcome_unknown'))
+  ) OR EXISTS (
+    SELECT 1 FROM public.payment_attempts
+    WHERE order_id = p_order_id
+      AND status NOT IN ('rejected', 'error', 'expired', 'voided')
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'attempt_not_terminal');
+  END IF;
+
+  SELECT * INTO v_payment
+  FROM public.payments
+  WHERE order_id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_payment.currency <> 'COP'
+    OR v_payment.amount IS DISTINCT FROM v_order.total
+    OR v_payment.status NOT IN ('pending', 'rejected', 'error') THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'payment_unavailable');
+  END IF;
+
+  PERFORM quote.id
+  FROM public.shipping_quotes AS quote
+  WHERE quote.id = p_shipping_quote_id OR quote.id = v_order.shipping_quote_id
+  ORDER BY quote.id
+  FOR UPDATE;
+
+  SELECT * INTO v_quote
+  FROM public.shipping_quotes
+  WHERE id = p_shipping_quote_id;
+
+  IF NOT FOUND OR v_quote.user_id IS DISTINCT FROM p_user_id
+    OR v_quote.status <> 'issued'
+    OR v_quote.expires_at <= v_now
+    OR v_quote.destination_code IS DISTINCT FROM p_destination_code
+    OR v_quote.address_snapshot IS DISTINCT FROM p_address
+    OR v_quote.items_snapshot IS DISTINCT FROM p_items
+    OR v_quote.covered IS NOT TRUE
+    OR v_quote.currency <> 'COP' THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'quote_unavailable');
+  END IF;
+
+  SELECT * INTO v_rate
+  FROM public.shipping_rates
+  WHERE id = v_quote.rate_id
+  FOR SHARE;
+
+  IF NOT FOUND OR v_rate.is_active IS NOT TRUE
+    OR v_rate.carrier <> 'coordinadora'
+    OR v_rate.destination_code IS DISTINCT FROM p_destination_code
+    OR v_rate.destination_city IS DISTINCT FROM (p_address ->> 'city')
+    OR v_rate.destination_department IS DISTINCT FROM (p_address ->> 'state')
+    OR (v_now AT TIME ZONE 'America/Bogota')::date
+      NOT BETWEEN v_rate.valid_from AND v_rate.valid_until THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'rate_changed');
+  END IF;
+
+  v_rate_snapshot := jsonb_build_object(
+    'originCode', v_rate.origin_code,
+    'originCity', v_rate.origin_city,
+    'originDepartment', v_rate.origin_department,
+    'destinationCode', v_rate.destination_code,
+    'destinationCity', v_rate.destination_city,
+    'destinationDepartment', v_rate.destination_department,
+    'routeCategory', v_rate.route_category,
+    'minBillableWeightGrams', v_rate.min_billable_weight_grams,
+    'maxBillableWeightGrams', v_rate.max_billable_weight_grams,
+    'baseRateCop', v_rate.base_rate_cop,
+    'handlingType', v_rate.handling_type,
+    'handlingValue', v_rate.handling_value,
+    'handlingBasis', v_rate.handling_basis,
+    'handlingRounding', v_rate.handling_rounding,
+    'estimatedDeliveryBusinessDays', v_rate.estimated_delivery_business_days,
+    'validFrom', v_rate.valid_from,
+    'validUntil', v_rate.valid_until
+  );
+
+  IF v_quote.rate_snapshot IS DISTINCT FROM v_rate_snapshot THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'rate_snapshot_changed');
+  END IF;
+
+  PERFORM reservation.id
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = p_order_id
+  ORDER BY reservation.product_id, reservation.id
+  FOR UPDATE;
+
+  IF EXISTS (
+    SELECT 1 FROM public.inventory_reservations
+    WHERE order_id = p_order_id AND status = 'consumed'
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'reservation_consumed');
+  END IF;
+
+  SELECT count(*)::integer INTO v_item_count
+  FROM public.order_items
+  WHERE order_id = p_order_id;
+
+  IF v_item_count <> jsonb_array_length(p_items)
+    OR v_item_count <> (
+      SELECT count(*) FROM jsonb_array_elements(v_quote.products_snapshot)
+    ) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'cart_changed');
+  END IF;
+
+  PERFORM product.id
+  FROM public.products AS product
+  WHERE product.id IN (
+    SELECT item.product_id FROM public.order_items AS item WHERE item.order_id = p_order_id
+  )
+  ORDER BY product.id
+  FOR UPDATE;
+
+  FOR v_item IN
+    SELECT * FROM public.order_items
+    WHERE order_id = p_order_id
+    ORDER BY product_id
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements(p_items) AS requested(value)
+      WHERE requested.value ->> 'productId' = v_item.product_id::text
+        AND (requested.value ->> 'quantity')::integer = v_item.quantity
+    ) THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'cart_changed');
+    END IF;
+
+    SELECT * INTO v_product FROM public.products WHERE id = v_item.product_id;
+    SELECT snapshot.value INTO v_product_snapshot
+    FROM jsonb_array_elements(v_quote.products_snapshot) AS snapshot(value)
+    WHERE snapshot.value ->> 'productId' = v_item.product_id::text;
+
+    IF NOT FOUND OR v_product.is_active IS NOT TRUE
+      OR v_product.sku IS DISTINCT FROM (v_product_snapshot ->> 'sku')
+      OR v_product.shipping_weight_grams IS DISTINCT FROM
+        (v_product_snapshot ->> 'realWeightGrams')::integer
+      OR v_product.shipping_length_cm IS DISTINCT FROM
+        (v_product_snapshot ->> 'lengthCm')::numeric
+      OR v_product.shipping_width_cm IS DISTINCT FROM
+        (v_product_snapshot ->> 'widthCm')::numeric
+      OR v_product.shipping_height_cm IS DISTINCT FROM
+        (v_product_snapshot ->> 'heightCm')::numeric
+      OR v_product.shipping_declared_value_cop IS DISTINCT FROM
+        (v_product_snapshot ->> 'declaredValueCop')::numeric
+      OR v_product.shipping_units_per_guide IS DISTINCT FROM
+        (v_product_snapshot ->> 'unitsPerGuide')::integer
+      OR v_item.quantity IS DISTINCT FROM
+        (v_product_snapshot ->> 'quantity')::integer THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'product_changed');
+    END IF;
+
+    v_subtotal := v_subtotal + v_product.price * v_item.quantity;
+    IF v_product.shipping_weight_grams IS NULL
+      OR v_product.shipping_length_cm IS NULL
+      OR v_product.shipping_width_cm IS NULL
+      OR v_product.shipping_height_cm IS NULL
+      OR v_product.shipping_declared_value_cop IS NULL
+      OR v_product.shipping_units_per_guide IS DISTINCT FROM 1 THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'shipping_data_missing');
+    END IF;
+
+    v_billable_weight := greatest(
+      v_product.shipping_weight_grams,
+      v_product.shipping_length_cm * v_product.shipping_width_cm
+        * v_product.shipping_height_cm * 1000 / 2500
+    );
+    IF v_billable_weight < v_rate.min_billable_weight_grams
+      OR v_billable_weight > v_rate.max_billable_weight_grams THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'weight_band_changed');
+    END IF;
+
+    SELECT COALESCE(sum(quantity), 0)::integer INTO v_other_reserved
+    FROM public.inventory_reservations
+    WHERE product_id = v_product.id AND order_id <> p_order_id
+      AND status = 'active' AND expires_at > v_now;
+    IF v_product.stock - v_other_reserved < v_item.quantity THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'inventory_unavailable');
+    END IF;
+
+    v_handling := CASE
+      WHEN v_rate.handling_type = 'percentage'
+        AND v_rate.handling_basis = 'declared_value'
+        THEN v_product.shipping_declared_value_cop * v_rate.handling_value / 100
+      WHEN v_rate.handling_type = 'percentage'
+        THEN v_rate.base_rate_cop * v_rate.handling_value / 100
+      ELSE v_rate.handling_value
+    END;
+    v_handling := CASE v_rate.handling_rounding
+      WHEN 'nearest_peso' THEN round(v_handling)
+      WHEN 'up_peso' THEN ceil(v_handling)
+      WHEN 'down_peso' THEN floor(v_handling)
+      ELSE v_handling
+    END;
+    v_shipping := v_shipping + (v_rate.base_rate_cop + v_handling) * v_item.quantity;
+    v_total_billable_weight := v_total_billable_weight + v_billable_weight * v_item.quantity;
+    v_package_count := v_package_count + v_item.quantity;
+  END LOOP;
+
+  IF pg_catalog.abs(v_subtotal - v_quote.subtotal_cop) > 0.000001
+    OR pg_catalog.abs(v_shipping - v_quote.amount_cop) > 0.000001
+    OR v_package_count IS DISTINCT FROM v_quote.package_count
+    OR pg_catalog.abs(v_total_billable_weight - v_quote.billable_weight_grams) > 0.000001 THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'conflict', 'reason', 'quote_stale');
+  END IF;
+
+  v_total := v_subtotal - v_order.discount_amount + v_quote.amount_cop;
+  IF p_confirmed_total IS DISTINCT FROM v_total THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'confirmation_required',
+      'previous_total', v_order.total,
+      'subtotal', v_subtotal,
+      'shipping', v_quote.amount_cop,
+      'total', v_total
+    );
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(attempt.id ORDER BY attempt.attempt_number), '[]'::jsonb)
+  INTO v_old_attempt_ids
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = p_order_id;
+
+  INSERT INTO public.audit_logs (actor_id, action, entity, entity_id, changes)
+  VALUES (p_user_id, 'pending_order_requoted', 'orders', p_order_id::text,
+    jsonb_build_object(
+      'old_attempt_ids', v_old_attempt_ids,
+      'previous_quote_id', v_order.shipping_quote_id,
+      'new_quote_id', v_quote.id,
+      'previous_total', v_order.total,
+      'new_total', v_total
+    ));
+
+  IF v_order.shipping_quote_id IS NOT NULL THEN
+    SELECT * INTO v_old_quote FROM public.shipping_quotes
+    WHERE id = v_order.shipping_quote_id FOR UPDATE;
+    IF FOUND AND v_old_quote.status = 'consumed'
+      AND v_old_quote.consumed_order_id = p_order_id THEN
+      UPDATE public.shipping_quotes
+      SET status = 'expired', consumed_order_id = NULL, consumed_at = NULL
+      WHERE id = v_old_quote.id;
+    END IF;
+  END IF;
+
+  UPDATE public.order_items AS item
+  SET unit_price = product.price, total_price = product.price * item.quantity
+  FROM public.products AS product
+  WHERE item.order_id = p_order_id AND product.id = item.product_id;
+
+  INSERT INTO public.inventory_reservations
+    (order_id, product_id, quantity, status, expires_at)
+  SELECT item.order_id, item.product_id, item.quantity, 'active', v_now + interval '20 minutes'
+  FROM public.order_items AS item
+  WHERE item.order_id = p_order_id
+  ON CONFLICT (order_id, product_id) DO UPDATE
+  SET quantity = EXCLUDED.quantity, status = 'active', expires_at = EXCLUDED.expires_at;
+
+  UPDATE public.orders
+  SET subtotal = v_subtotal, shipping_amount = v_quote.amount_cop,
+      total = v_total, shipping_provider = 'coordinadora',
+      shipping_quote_id = v_quote.id, shipping_quote_snapshot = v_quote.quote_snapshot,
+      shipping_address = p_address, updated_at = v_now
+  WHERE id = p_order_id AND user_id = p_user_id
+    AND status = 'pending_payment' AND expires_at > v_now
+    AND updated_at = p_expected_updated_at;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order changed during reprice' USING ERRCODE = '40001';
+  END IF;
+
+  UPDATE public.payments
+  SET amount = v_total
+  WHERE id = v_payment.id AND order_id = p_order_id
+    AND amount = v_order.total AND status IN ('pending', 'rejected', 'error')
+    AND currency = 'COP';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Payment changed during reprice' USING ERRCODE = '40001';
+  END IF;
+
+  UPDATE public.shipping_quotes
+  SET status = 'consumed', consumed_order_id = p_order_id, consumed_at = v_now
+  WHERE id = v_quote.id AND status = 'issued'
+    AND expires_at > v_now AND consumed_order_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Quote changed during reprice' USING ERRCODE = '40001';
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status', 'updated', 'order_id', p_order_id, 'total', v_total,
+    'shipping_quote_id', v_quote.id, 'expires_at', v_order.expires_at,
+    'reservation_expires_at', v_now + interval '20 minutes'
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."confirm_pending_order_requote"("p_order_id" "uuid", "p_user_id" "uuid", "p_shipping_quote_id" "uuid", "p_destination_code" "text", "p_address" "jsonb", "p_items" "jsonb", "p_confirmed_total" numeric, "p_expected_updated_at" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."create_pending_order"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+	v_quote public.shipping_quotes%ROWTYPE;
+	v_result jsonb;
+	v_order_id uuid;
+	v_subtotal numeric(12, 2);
+	v_total numeric(12, 2);
+	v_updated_count integer;
+BEGIN
+	IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+		RAISE EXCEPTION 'Only the authorized backend may create pending orders'
+			USING ERRCODE = '42501';
+	END IF;
+
+	IF p_request IS NULL
+		OR jsonb_typeof(p_request) IS DISTINCT FROM 'object'
+		OR NOT (p_request ? 'shippingQuoteId')
+		OR (p_request - 'shippingQuoteId' - 'address' - 'items' - 'note') <> '{}'::jsonb
+		OR jsonb_typeof(p_request -> 'shippingQuoteId') IS DISTINCT FROM 'string'
+		OR (p_request ->> 'shippingQuoteId') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
+		RAISE EXCEPTION 'A valid shipping quote is required'
+			USING ERRCODE = '22023';
+	END IF;
+
+	SELECT quote.*
+	INTO v_quote
+	FROM public.shipping_quotes AS quote
+	WHERE quote.id = (p_request ->> 'shippingQuoteId')::uuid
+	FOR UPDATE;
+
+	IF NOT FOUND
+		OR v_quote.user_id <> p_user_id
+		OR v_quote.carrier <> 'coordinadora'
+		OR v_quote.currency <> 'COP'
+		OR v_quote.covered IS NOT TRUE
+		OR v_quote.status <> 'issued'
+		OR v_quote.expires_at <= pg_catalog.clock_timestamp()
+		OR v_quote.address_snapshot IS DISTINCT FROM (p_request -> 'address')
+		OR v_quote.items_snapshot IS DISTINCT FROM (p_request -> 'items') THEN
+		RAISE EXCEPTION 'Shipping quote is expired, incompatible, or unavailable'
+			USING ERRCODE = '22023';
+	END IF;
+
+	PERFORM product.id
+	FROM public.products AS product
+	JOIN jsonb_array_elements(p_request -> 'items') AS requested_item(value)
+		ON product.id = (requested_item.value ->> 'productId')::uuid
+	ORDER BY product.id
+	FOR UPDATE OF product;
+
+	IF EXISTS (
+		SELECT 1
+		FROM jsonb_array_elements(v_quote.products_snapshot) AS quoted_product(value)
+		LEFT JOIN public.products AS product
+			ON product.id = (quoted_product.value ->> 'productId')::uuid
+		WHERE product.id IS NULL
+			OR product.is_active IS NOT TRUE
+			OR product.sku IS DISTINCT FROM (quoted_product.value ->> 'sku')
+			OR product.shipping_weight_grams IS DISTINCT FROM (quoted_product.value ->> 'realWeightGrams')::integer
+			OR product.shipping_length_cm IS DISTINCT FROM (quoted_product.value ->> 'lengthCm')::numeric
+			OR product.shipping_width_cm IS DISTINCT FROM (quoted_product.value ->> 'widthCm')::numeric
+			OR product.shipping_height_cm IS DISTINCT FROM (quoted_product.value ->> 'heightCm')::numeric
+			OR product.shipping_declared_value_cop IS DISTINCT FROM (quoted_product.value ->> 'declaredValueCop')::numeric
+			OR product.shipping_units_per_guide IS DISTINCT FROM (quoted_product.value ->> 'unitsPerGuide')::integer
+			OR (quoted_product.value ->> 'quantity')::integer IS DISTINCT FROM (
+				SELECT (requested_item.value ->> 'quantity')::integer
+				FROM jsonb_array_elements(p_request -> 'items') AS requested_item(value)
+				WHERE (requested_item.value ->> 'productId') = (quoted_product.value ->> 'productId')
+			)
+	) OR (
+		SELECT count(*)
+		FROM jsonb_array_elements(v_quote.products_snapshot)
+	) <> jsonb_array_length(p_request -> 'items') THEN
+		RAISE EXCEPTION 'Product shipping data changed after quote; request a new quote'
+			USING ERRCODE = '22023';
+	END IF;
+
+	v_result := public.create_pending_order_without_shipping(
+		p_user_id,
+		p_idempotency_key,
+		p_request - 'shippingQuoteId'
+	);
+	v_order_id := (v_result #>> '{order,id}')::uuid;
+	v_subtotal := (v_result #>> '{order,subtotal}')::numeric(12, 2);
+	IF v_order_id IS NULL OR v_subtotal IS DISTINCT FROM v_quote.subtotal_cop THEN
+		RAISE EXCEPTION 'Product prices changed after shipping quote; request a new quote'
+			USING ERRCODE = '22023';
+	END IF;
+
+	v_total := v_subtotal + v_quote.amount_cop;
+	UPDATE public.orders
+	SET shipping_amount = v_quote.amount_cop,
+			total = v_total,
+			shipping_provider = 'coordinadora',
+			shipping_quote_id = v_quote.id,
+			shipping_quote_snapshot = v_quote.quote_snapshot,
+			updated_at = pg_catalog.clock_timestamp()
+	WHERE id = v_order_id
+		AND status = 'pending_payment';
+	GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+	IF v_updated_count <> 1 THEN
+		RAISE EXCEPTION 'Pending order could not be finalized with shipping'
+			USING ERRCODE = '55000';
+	END IF;
+
+	UPDATE public.payments
+	SET amount = v_total
+	WHERE order_id = v_order_id
+		AND currency = 'COP'
+		AND status = 'pending';
+	GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+	IF v_updated_count <> 1 THEN
+		RAISE EXCEPTION 'Pending payment could not be synchronized with the final order total'
+			USING ERRCODE = '55000';
+	END IF;
+
+	UPDATE public.shipping_quotes
+	SET status = 'consumed',
+			consumed_order_id = v_order_id,
+			consumed_at = pg_catalog.clock_timestamp()
+	WHERE id = v_quote.id
+		AND status = 'issued';
+	GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+	IF v_updated_count <> 1 THEN
+		RAISE EXCEPTION 'Shipping quote was already consumed'
+			USING ERRCODE = '55000';
+	END IF;
+
+	v_result := pg_catalog.jsonb_set(v_result, '{order,shippingAmount}', pg_catalog.to_jsonb(v_quote.amount_cop), true);
+	v_result := pg_catalog.jsonb_set(v_result, '{order,total}', pg_catalog.to_jsonb(v_total), true);
+	v_result := pg_catalog.jsonb_set(v_result, '{order,shippingProvider}', '"coordinadora"'::jsonb, true);
+	v_result := pg_catalog.jsonb_set(v_result, '{order,shippingMethod}', '"Coordinadora"'::jsonb, true);
+	v_result := pg_catalog.jsonb_set(v_result, '{order,shippingQuoteId}', pg_catalog.to_jsonb(v_quote.id), true);
+	v_result := pg_catalog.jsonb_set(v_result, '{order,shippingQuoteSnapshot}', v_quote.quote_snapshot, true);
+	RETURN v_result;
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."create_pending_order"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."create_pending_order_without_shipping"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_address jsonb;
+  v_item jsonb;
+  v_product_id uuid;
+  v_quantity integer;
+  v_product_stock integer;
+  v_reserved_quantity integer;
+  v_product_price numeric(12, 2);
+  v_product_name text;
+  v_product_sku text;
+  v_product_image text;
+  v_email text;
+  v_total numeric(12, 2) := 0;
+  v_now timestamptz;
+  v_order_expires_at timestamptz;
+  v_reservation_expires_at timestamptz;
+  v_order_id uuid := gen_random_uuid();
+  v_order_number text;
+  v_order public.orders%ROWTYPE;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may create pending orders'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_user_id IS NULL
+    OR p_idempotency_key IS NULL
+    OR substring(p_idempotency_key::text, 15, 1) <> '4'
+    OR substring(p_idempotency_key::text, 20, 1) NOT IN ('8', '9', 'a', 'b') THEN
+    RAISE EXCEPTION 'A UUID v4 Idempotency-Key is required'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_request IS NULL
+    OR jsonb_typeof(p_request) IS DISTINCT FROM 'object'
+    OR octet_length(p_request::text) > 16384
+    OR NOT (p_request ?& ARRAY['address', 'items'])
+    OR (p_request - 'address' - 'items' - 'note') <> '{}'::jsonb THEN
+    RAISE EXCEPTION 'Invalid order request object'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_address := p_request -> 'address';
+  IF jsonb_typeof(v_address) IS DISTINCT FROM 'object'
+    OR NOT (v_address ?& ARRAY[
+      'recipientName', 'addressLine1', 'city', 'state', 'postalCode', 'country', 'phone'
+    ])
+    OR (v_address - 'recipientName' - 'addressLine1' - 'addressLine2' - 'city'
+      - 'state' - 'postalCode' - 'country' - 'phone') <> '{}'::jsonb THEN
+    RAISE EXCEPTION 'Invalid inline shipping address'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF jsonb_typeof(v_address -> 'recipientName') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'recipientName')) NOT BETWEEN 2 AND 120
+    OR jsonb_typeof(v_address -> 'addressLine1') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'addressLine1')) NOT BETWEEN 5 AND 180
+    OR (v_address ? 'addressLine2' AND (
+      jsonb_typeof(v_address -> 'addressLine2') IS DISTINCT FROM 'string'
+      OR length(btrim(v_address ->> 'addressLine2')) > 120
+    ))
+    OR jsonb_typeof(v_address -> 'city') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'city')) NOT BETWEEN 2 AND 100
+    OR jsonb_typeof(v_address -> 'state') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'state')) NOT BETWEEN 2 AND 100
+    OR jsonb_typeof(v_address -> 'postalCode') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'postalCode')) NOT BETWEEN 3 AND 20
+    OR jsonb_typeof(v_address -> 'country') IS DISTINCT FROM 'string'
+    OR (v_address ->> 'country') !~ '^[A-Z]{2}$'
+    OR jsonb_typeof(v_address -> 'phone') IS DISTINCT FROM 'string'
+    OR length(btrim(v_address ->> 'phone')) NOT BETWEEN 7 AND 20
+    OR (v_address ->> 'phone') !~ '^\+?[0-9 ()-]{7,20}$' THEN
+    RAISE EXCEPTION 'Invalid inline shipping address fields'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_request ? 'note' AND (
+    jsonb_typeof(p_request -> 'note') IS DISTINCT FROM 'string'
+    OR length(p_request ->> 'note') > 500
+  ) THEN
+    RAISE EXCEPTION 'Invalid order note'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF jsonb_typeof(p_request -> 'items') IS DISTINCT FROM 'array'
+    OR jsonb_array_length(p_request -> 'items') NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'Order must contain between 1 and 20 products'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(p_request -> 'items') AS item(value)
+    WHERE jsonb_typeof(item.value) IS DISTINCT FROM 'object'
+      OR NOT (item.value ?& ARRAY['productId', 'quantity'])
+      OR (item.value - 'productId' - 'quantity') <> '{}'::jsonb
+      OR jsonb_typeof(item.value -> 'productId') IS DISTINCT FROM 'string'
+      OR (item.value ->> 'productId') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      OR jsonb_typeof(item.value -> 'quantity') IS DISTINCT FROM 'number'
+      OR (item.value ->> 'quantity') !~ '^[1-9][0-9]*$'
+      OR (item.value ->> 'quantity')::integer NOT BETWEEN 1 AND 20
+  ) THEN
+    RAISE EXCEPTION 'Invalid order product or quantity'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF (
+    SELECT count(DISTINCT item.value ->> 'productId')
+    FROM jsonb_array_elements(p_request -> 'items') AS item(value)
+  ) <> jsonb_array_length(p_request -> 'items') THEN
+    RAISE EXCEPTION 'Order products must be unique'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT profile.email
+  INTO v_email
+  FROM public.profiles AS profile
+  WHERE profile.id = p_user_id
+    AND profile.is_active IS TRUE;
+
+  IF NOT FOUND OR v_email IS NULL OR length(btrim(v_email)) = 0 THEN
+    RAISE EXCEPTION 'An active profile with an email is required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  FOR v_item IN
+    SELECT item.value
+    FROM jsonb_array_elements(p_request -> 'items') AS item(value)
+    ORDER BY item.value ->> 'productId'
+  LOOP
+    v_product_id := (v_item ->> 'productId')::uuid;
+    v_quantity := (v_item ->> 'quantity')::integer;
+
+    SELECT product.stock, product.price
+    INTO v_product_stock, v_product_price
+    FROM public.products AS product
+    WHERE product.id = v_product_id
+      AND product.is_active IS TRUE
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'A requested product is unavailable'
+        USING ERRCODE = '22023';
+    END IF;
+
+    SELECT COALESCE(sum(reservation.quantity), 0)::integer
+    INTO v_reserved_quantity
+    FROM public.inventory_reservations AS reservation
+    WHERE reservation.product_id = v_product_id
+      AND reservation.status = 'active'
+      AND reservation.expires_at > pg_catalog.clock_timestamp();
+
+    IF v_product_stock - v_reserved_quantity < v_quantity THEN
+      RAISE EXCEPTION 'Insufficient available inventory for a requested product'
+        USING ERRCODE = '23514';
+    END IF;
+
+    v_total := v_total + (v_product_price * v_quantity);
+  END LOOP;
+
+  v_now := pg_catalog.clock_timestamp();
+  v_order_expires_at := v_now + interval '24 hours';
+  v_reservation_expires_at := v_now + interval '20 minutes';
+  v_order_number := 'ORD-' || pg_catalog.to_char(v_now AT TIME ZONE 'UTC', 'YYYYMMDD')
+    || '-' || pg_catalog.upper(pg_catalog.substr(pg_catalog.replace(v_order_id::text, '-', ''), 1, 8));
+
+  INSERT INTO public.orders (
+    id, order_number, user_id, email, customer_name, phone, status, expires_at, currency,
+    subtotal, discount_amount, shipping_amount, total, payment_provider,
+    shipping_address, notes, idempotency_key, request_hash, created_at, updated_at
+  )
+  VALUES (
+    v_order_id, v_order_number, p_user_id, v_email,
+    v_address ->> 'recipientName', v_address ->> 'phone', 'pending_payment', v_order_expires_at, 'COP',
+    v_total, 0, 0, v_total, 'local', v_address,
+    NULLIF(p_request ->> 'note', ''), p_idempotency_key,
+    pg_catalog.encode(extensions.digest(p_request::text, 'sha256'), 'hex'), v_now, v_now
+  )
+  RETURNING * INTO v_order;
+
+  FOR v_item IN
+    SELECT item.value
+    FROM jsonb_array_elements(p_request -> 'items') AS item(value)
+    ORDER BY item.value ->> 'productId'
+  LOOP
+    v_product_id := (v_item ->> 'productId')::uuid;
+    v_quantity := (v_item ->> 'quantity')::integer;
+
+    SELECT product.name, product.sku, product.main_image, product.price
+    INTO v_product_name, v_product_sku, v_product_image, v_product_price
+    FROM public.products AS product
+    WHERE product.id = v_product_id;
+
+    INSERT INTO public.order_items (
+      order_id, product_id, product_name, sku, image_path,
+      quantity, unit_price, total_price, created_at
+    )
+    VALUES (
+      v_order_id, v_product_id, v_product_name, v_product_sku, v_product_image,
+      v_quantity, v_product_price, v_product_price * v_quantity, v_now
+    );
+
+    INSERT INTO public.inventory_reservations (
+      order_id, product_id, quantity, status, expires_at, created_at
+    )
+    VALUES (
+      v_order_id, v_product_id, v_quantity, 'active', v_reservation_expires_at, v_now
+    );
+  END LOOP;
+
+  INSERT INTO public.payments (order_id, payment_provider, status, amount, currency, created_at)
+  VALUES (v_order_id, 'local', 'pending', v_total, 'COP', v_now);
+
+  RETURN jsonb_build_object(
+    'order', jsonb_build_object(
+      'id', v_order.id,
+      'orderNumber', v_order.order_number,
+      'userId', v_order.user_id,
+      'email', v_order.email,
+      'customerName', v_order.customer_name,
+      'phone', v_order.phone,
+      'status', v_order.status,
+      'paymentStatus', 'pending',
+      'shipmentStatus', 'pending',
+      'currency', v_order.currency,
+      'subtotal', v_order.subtotal,
+      'discountAmount', v_order.discount_amount,
+      'shippingAmount', v_order.shipping_amount,
+      'total', v_order.total,
+      'paymentProvider', 'local',
+      'shippingAddress', v_order.shipping_address,
+      'notes', v_order.notes,
+      'reservationExpiresAt', v_reservation_expires_at,
+      'items', COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'id', order_item.id,
+            'orderId', order_item.order_id,
+            'productId', order_item.product_id,
+            'productName', order_item.product_name,
+            'sku', order_item.sku,
+            'imagePath', order_item.image_path,
+            'quantity', order_item.quantity,
+            'unitPrice', order_item.unit_price,
+            'totalPrice', order_item.total_price,
+            'createdAt', order_item.created_at
+          )
+          ORDER BY order_item.created_at, order_item.id
+        )
+        FROM public.order_items AS order_item
+        WHERE order_item.order_id = v_order_id
+      ), '[]'::jsonb),
+      'createdAt', v_order.created_at,
+      'updatedAt', v_order.updated_at
+    )
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."create_pending_order_without_shipping"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."handle_auth_user_created"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, full_name, role, is_active)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    NULLIF(NEW.raw_user_meta_data ->> 'full_name', ''),
+    'CUSTOMER',
+    true
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."handle_auth_user_created"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."lookup_payment_link_session"("p_provider_session_id" "text", "p_expected_user_id" "uuid" DEFAULT NULL::"uuid", "p_expected_order_id" "uuid" DEFAULT NULL::"uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may look up payment-link sessions'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_provider_session_id IS NULL
+    OR p_provider_session_id !~ '^[A-Za-z0-9_-]{1,128}$' THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  SELECT attempt.*
+  INTO v_attempt
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.provider_session_id = p_provider_session_id
+    AND attempt.provider_session_type = 'payment_link'
+    AND attempt.session_state IN ('ready', 'outcome_unknown', 'voided')
+    AND attempt.status IN ('created', 'pending', 'approved', 'rejected', 'error', 'expired', 'voided');
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  SELECT order_row.*
+  INTO v_order
+  FROM public.orders AS order_row
+  WHERE order_row.id = v_attempt.order_id
+    AND order_row.status IN ('pending_payment', 'cancelled', 'paid', 'payment_review')
+    AND (p_expected_user_id IS NULL OR order_row.user_id = p_expected_user_id)
+    AND (p_expected_order_id IS NULL OR order_row.id = p_expected_order_id);
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  SELECT payment.*
+  INTO v_payment
+  FROM public.payments AS payment
+  WHERE payment.id = v_attempt.payment_id
+    AND payment.order_id = v_attempt.order_id
+    AND payment.status IN ('pending', 'approved', 'rejected', 'error')
+    AND v_attempt.expected_amount = payment.amount
+    AND v_attempt.currency = payment.currency
+    AND payment.amount = v_order.total
+    AND payment.currency = v_order.currency;
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status', 'matched',
+    'attempt_id', v_attempt.id,
+    'order_id', v_order.id,
+    'user_id', v_order.user_id,
+    'payment_id', v_payment.id,
+    'reference', v_attempt.reference,
+    'expected_amount', v_attempt.expected_amount,
+    'currency', v_attempt.currency,
+    'transaction_id', v_attempt.transaction_id,
+    'attempt_status', v_attempt.status,
+    'session_state', v_attempt.session_state,
+    'order_status', v_order.status,
+    'payment_status', v_payment.status,
+    'provider_session_type', v_attempt.provider_session_type,
+    'provider_session_expires_at', v_attempt.provider_session_expires_at
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."lookup_payment_link_session"("p_provider_session_id" "text", "p_expected_user_id" "uuid", "p_expected_order_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."lookup_payment_link_session_by_reference"("p_internal_reference" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_provider_session_id text;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may look up payment attempts'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_internal_reference IS NULL
+    OR p_internal_reference !~ '^[A-Za-z0-9_-]{1,120}$' THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  SELECT attempt.provider_session_id
+  INTO v_provider_session_id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.reference = p_internal_reference
+    AND attempt.provider_session_type = 'payment_link'
+    AND attempt.session_state IN ('ready', 'outcome_unknown', 'voided')
+    AND attempt.status IN ('created', 'pending', 'approved', 'rejected', 'error', 'expired', 'voided');
+
+  IF NOT FOUND OR v_provider_session_id IS NULL THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'unmatched');
+  END IF;
+
+  RETURN public.lookup_payment_link_session(v_provider_session_id);
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."lookup_payment_link_session_by_reference"("p_internal_reference" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."prevent_order_idempotency_mutation"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Order idempotency history is immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
+    OR NEW.request_hash IS DISTINCT FROM OLD.request_hash THEN
+    RAISE EXCEPTION 'Order idempotency history is immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."prevent_order_idempotency_mutation"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone) RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_event_id uuid;
+  v_attempt_id uuid;
+  v_order_id uuid;
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_result text;
+  v_inventory_valid boolean := false;
+  v_item_count integer;
+  v_reservation_count integer;
+  v_updated_count integer;
+  v_now timestamptz;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may process verified payment events'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_event_fingerprint IS NULL
+    OR p_event_fingerprint !~ '^[0-9a-f]{64}$'
+    OR p_reference IS NULL
+    OR p_reference !~ '^[A-Za-z0-9_-]{1,120}$'
+    OR p_event_type IS DISTINCT FROM 'transaction.updated'
+    OR p_provider_status IS NULL
+    OR p_provider_status NOT IN ('pending', 'approved', 'rejected', 'error', 'voided')
+    OR p_amount IS NULL
+    OR p_amount < 0
+    OR p_currency IS NULL
+    OR p_currency !~ '^[A-Z]{3}$'
+    OR p_received_at IS NULL
+    OR (p_provider_event_id IS NOT NULL
+      AND pg_catalog.length(p_provider_event_id) NOT BETWEEN 1 AND 128)
+    OR (p_transaction_id IS NOT NULL
+      AND pg_catalog.length(p_transaction_id) NOT BETWEEN 1 AND 128) THEN
+    RAISE EXCEPTION 'Invalid normalized payment event'
+      USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.payment_events (
+    event_fingerprint, provider_event_id, provider_reference,
+    event_type, provider_status, received_at
+  )
+  VALUES (
+    p_event_fingerprint, p_provider_event_id, p_reference,
+    p_event_type, p_provider_status, p_received_at
+  )
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO v_event_id;
+
+  IF v_event_id IS NULL THEN
+    RETURN 'duplicate';
+  END IF;
+
+  SELECT attempt.id, attempt.order_id
+  INTO v_attempt_id, v_order_id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.reference = p_reference;
+
+  IF NOT FOUND THEN
+    UPDATE public.payment_events
+    SET processing_result = 'unmatched',
+        processed_at = pg_catalog.clock_timestamp()
+    WHERE id = v_event_id;
+    RETURN 'unmatched';
+  END IF;
+
+  SELECT order_row.*
+  INTO v_order
+  FROM public.orders AS order_row
+  WHERE order_row.id = v_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    UPDATE public.payment_events
+    SET processing_result = 'unmatched',
+        processed_at = pg_catalog.clock_timestamp()
+    WHERE id = v_event_id;
+    RETURN 'unmatched';
+  END IF;
+
+  SELECT attempt.*
+  INTO v_attempt
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.id = v_attempt_id
+    AND attempt.order_id = v_order_id
+    AND attempt.reference = p_reference
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    UPDATE public.payment_events
+    SET processing_result = 'unmatched',
+        processed_at = pg_catalog.clock_timestamp()
+    WHERE id = v_event_id;
+    RETURN 'unmatched';
+  END IF;
+
+  IF p_transaction_id IS NOT NULL THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(p_transaction_id, 0)
+    );
+  END IF;
+
+  UPDATE public.payment_events
+  SET attempt_id = v_attempt.id,
+      order_id = v_attempt.order_id
+  WHERE id = v_event_id;
+
+  SELECT payment.*
+  INTO v_payment
+  FROM public.payments AS payment
+  WHERE payment.id = v_attempt.payment_id
+    AND payment.order_id = v_attempt.order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Payment attempt is not attached to its order payment'
+      USING ERRCODE = '23503';
+  END IF;
+
+  PERFORM reservation.id
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = v_order.id
+  ORDER BY reservation.product_id, reservation.id
+  FOR UPDATE;
+
+  IF p_provider_status = 'approved' THEN
+    PERFORM product.id
+    FROM public.products AS product
+    JOIN public.order_items AS item ON item.product_id = product.id
+    WHERE item.order_id = v_order.id
+    ORDER BY product.id
+    FOR UPDATE OF product;
+  END IF;
+
+  IF p_amount <> v_attempt.expected_amount
+    OR p_currency <> v_attempt.currency
+    OR p_amount <> v_payment.amount
+    OR p_currency <> v_payment.currency
+    OR (p_transaction_id IS NOT NULL AND EXISTS (
+      SELECT 1
+      FROM public.payment_attempts AS other_attempt
+      WHERE other_attempt.transaction_id = p_transaction_id
+        AND other_attempt.id <> v_attempt.id
+    ))
+    OR (p_transaction_id IS NOT NULL
+      AND v_attempt.transaction_id IS NOT NULL
+      AND p_transaction_id <> v_attempt.transaction_id) THEN
+    v_result := 'stale';
+  ELSIF v_attempt.status IN ('approved', 'rejected', 'error', 'expired', 'voided') THEN
+    v_result := 'stale';
+  ELSIF p_provider_status = 'approved'
+    AND v_order.status = 'cancelled' THEN
+    UPDATE public.payment_attempts
+    SET status = 'approved',
+        transaction_id = COALESCE(transaction_id, p_transaction_id),
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+
+    UPDATE public.payments
+    SET payment_provider = 'wompi',
+        status = 'approved'
+    WHERE id = v_payment.id;
+
+    UPDATE public.orders
+    SET status = 'payment_review'
+    WHERE id = v_order.id;
+
+    v_result := 'review_required';
+  ELSIF p_provider_status = 'voided'
+    AND v_order.status IN ('pending_payment', 'cancelled')
+    AND v_payment.status = 'pending' THEN
+    UPDATE public.payment_attempts
+    SET status = 'voided',
+        transaction_id = COALESCE(transaction_id, p_transaction_id),
+        session_state = 'voided',
+        session_claim_token = NULL,
+        session_claim_expires_at = NULL,
+        checkout_url = NULL,
+        checkout_expires_at = NULL,
+        session_error_code = 'provider_voided',
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+
+    v_result := 'applied';
+  ELSIF v_order.status <> 'pending_payment' THEN
+    v_result := 'stale';
+  ELSIF p_provider_status = 'approved' THEN
+    v_now := pg_catalog.clock_timestamp();
+    SELECT pg_catalog.count(*)::integer
+    INTO v_item_count
+    FROM public.order_items AS item
+    WHERE item.order_id = v_order.id;
+
+    SELECT pg_catalog.count(*)::integer
+    INTO v_reservation_count
+    FROM public.inventory_reservations AS reservation
+    WHERE reservation.order_id = v_order.id;
+
+    SELECT v_item_count > 0
+      AND v_reservation_count = v_item_count
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.order_items AS item
+        LEFT JOIN public.inventory_reservations AS reservation
+          ON reservation.order_id = item.order_id
+         AND reservation.product_id = item.product_id
+        LEFT JOIN public.products AS product ON product.id = item.product_id
+        WHERE item.order_id = v_order.id
+          AND (
+            reservation.id IS NULL
+            OR reservation.status <> 'active'
+            OR reservation.expires_at <= v_now
+            OR reservation.quantity <> item.quantity
+            OR product.id IS NULL
+            OR product.stock < item.quantity + COALESCE((
+              SELECT pg_catalog.sum(other_reservation.quantity)
+              FROM public.inventory_reservations AS other_reservation
+              WHERE other_reservation.product_id = item.product_id
+                AND other_reservation.order_id <> v_order.id
+                AND other_reservation.status = 'active'
+                AND other_reservation.expires_at > v_now
+            ), 0)
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.inventory_reservations AS reservation
+        LEFT JOIN public.order_items AS item
+          ON item.order_id = reservation.order_id
+         AND item.product_id = reservation.product_id
+        WHERE reservation.order_id = v_order.id
+          AND item.id IS NULL
+      )
+    INTO v_inventory_valid;
+
+    UPDATE public.payment_attempts
+    SET status = 'approved',
+        transaction_id = COALESCE(transaction_id, p_transaction_id),
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+
+    UPDATE public.payments
+    SET payment_provider = 'wompi',
+        status = 'approved'
+    WHERE id = v_payment.id;
+
+    IF NOT v_inventory_valid THEN
+      UPDATE public.inventory_reservations
+      SET status = 'released'
+      WHERE order_id = v_order.id
+        AND status = 'active';
+
+      UPDATE public.orders
+      SET status = 'payment_review'
+      WHERE id = v_order.id;
+      v_result := 'review_required';
+    ELSE
+      UPDATE public.products AS product
+      SET stock = product.stock - item.quantity
+      FROM public.order_items AS item
+      JOIN public.inventory_reservations AS reservation
+        ON reservation.order_id = item.order_id
+       AND reservation.product_id = item.product_id
+      WHERE item.order_id = v_order.id
+        AND product.id = item.product_id
+        AND reservation.status = 'active'
+        AND reservation.expires_at > v_now
+        AND reservation.quantity = item.quantity
+        AND product.stock >= item.quantity;
+      GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+      IF v_updated_count <> v_item_count THEN
+        RAISE EXCEPTION 'Inventory changed while applying approved payment'
+          USING ERRCODE = '40001';
+      END IF;
+
+      UPDATE public.inventory_reservations AS reservation
+      SET status = 'consumed'
+      WHERE reservation.order_id = v_order.id
+        AND reservation.status = 'active'
+        AND reservation.expires_at > v_now
+        AND reservation.quantity = (
+          SELECT item.quantity
+          FROM public.order_items AS item
+          WHERE item.order_id = reservation.order_id
+            AND item.product_id = reservation.product_id
+        );
+      GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+      IF v_updated_count <> v_reservation_count THEN
+        RAISE EXCEPTION 'Inventory reservation changed while applying approved payment'
+          USING ERRCODE = '40001';
+      END IF;
+
+      UPDATE public.orders
+      SET status = 'paid'
+      WHERE id = v_order.id
+        AND status = 'pending_payment';
+      GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+      IF v_updated_count <> 1 THEN
+        RAISE EXCEPTION 'Order changed while applying approved payment'
+          USING ERRCODE = '40001';
+      END IF;
+      v_result := 'applied';
+    END IF;
+  ELSE
+    UPDATE public.payment_attempts
+    SET status = p_provider_status,
+        transaction_id = COALESCE(transaction_id, p_transaction_id),
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE id = v_attempt.id;
+
+    UPDATE public.payments
+    SET payment_provider = 'wompi',
+        status = p_provider_status
+    WHERE id = v_payment.id;
+
+    v_result := 'applied';
+  END IF;
+
+  UPDATE public.payment_events
+  SET processing_result = v_result,
+      processed_at = pg_catalog.clock_timestamp()
+  WHERE id = v_event_id;
+
+  RETURN v_result;
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_result text;
+  v_updated_count integer;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may process verified payment events'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_provider_transaction_reference IS NOT NULL
+    AND (
+      pg_catalog.length(p_provider_transaction_reference) NOT BETWEEN 1 AND 120
+      OR p_provider_transaction_reference !~ '^[A-Za-z0-9_-]{1,120}$'
+    ) THEN
+    RAISE EXCEPTION 'Invalid external Wompi transaction reference'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_result := public.process_verified_wompi_event(
+    p_event_fingerprint,
+    p_provider_event_id,
+    p_reference,
+    p_transaction_id,
+    p_event_type,
+    p_provider_status,
+    p_amount,
+    p_currency,
+    p_received_at
+  );
+
+  IF v_result <> 'duplicate' AND p_provider_transaction_reference IS NOT NULL THEN
+    UPDATE public.payment_events AS payment_event
+    SET provider_transaction_reference = p_provider_transaction_reference
+    WHERE payment_event.event_fingerprint = p_event_fingerprint
+      AND payment_event.provider_reference = p_reference
+      AND payment_event.provider_transaction_reference IS NULL;
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count <> 1 THEN
+      RAISE EXCEPTION 'External Wompi reference could not be attached to the payment event'
+        USING ERRCODE = '40001';
+    END IF;
+  END IF;
+
+  RETURN v_result;
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."process_verified_wompi_event_after_requote"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_result text;
+  v_event public.payment_events%ROWTYPE;
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_order_id uuid;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may process payment events'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT attempt.order_id INTO v_order_id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.reference = p_reference;
+
+  IF FOUND THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(v_order_id::text, 120120)
+    );
+
+    SELECT order_row.* INTO v_order
+    FROM public.orders AS order_row
+    WHERE order_row.id = v_order_id
+    FOR UPDATE;
+
+    IF FOUND THEN
+      PERFORM attempt.id
+      FROM public.payment_attempts AS attempt
+      WHERE attempt.order_id = v_order_id
+      ORDER BY attempt.attempt_number, attempt.id
+      FOR UPDATE;
+
+      PERFORM payment.id
+      FROM public.payments AS payment
+      WHERE payment.order_id = v_order_id
+      ORDER BY payment.id
+      FOR UPDATE;
+
+      PERFORM quote.id
+      FROM public.shipping_quotes AS quote
+      WHERE quote.id = v_order.shipping_quote_id
+      ORDER BY quote.id
+      FOR UPDATE;
+
+      PERFORM reservation.id
+      FROM public.inventory_reservations AS reservation
+      WHERE reservation.order_id = v_order_id
+      ORDER BY reservation.product_id, reservation.id
+      FOR UPDATE;
+
+      PERFORM product.id
+      FROM public.products AS product
+      JOIN public.order_items AS item ON item.product_id = product.id
+      WHERE item.order_id = v_order_id
+      ORDER BY product.id
+      FOR UPDATE OF product;
+    END IF;
+  END IF;
+
+  v_result := public.process_verified_wompi_event(
+    p_event_fingerprint, p_provider_event_id, p_reference, p_transaction_id,
+    p_event_type, p_provider_status, p_amount, p_currency, p_received_at,
+    p_provider_transaction_reference
+  );
+  IF v_result <> 'stale' OR p_provider_status <> 'approved' THEN
+    RETURN v_result;
+  END IF;
+
+  SELECT * INTO v_event FROM public.payment_events
+  WHERE event_fingerprint = p_event_fingerprint AND provider_reference = p_reference
+  FOR UPDATE;
+  IF NOT FOUND OR v_event.attempt_id IS NULL OR v_event.order_id IS NULL THEN
+    RETURN v_result;
+  END IF;
+
+  SELECT * INTO v_order FROM public.orders WHERE id = v_event.order_id FOR UPDATE;
+  PERFORM attempt.id FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = v_event.order_id
+  ORDER BY attempt.attempt_number, attempt.id FOR UPDATE;
+  SELECT * INTO v_attempt FROM public.payment_attempts
+  WHERE id = v_event.attempt_id AND order_id = v_event.order_id FOR UPDATE;
+  SELECT * INTO v_payment FROM public.payments
+  WHERE id = v_attempt.payment_id AND order_id = v_attempt.order_id FOR UPDATE;
+
+  IF NOT FOUND OR v_order.status NOT IN ('pending_payment', 'payment_review')
+    OR v_order.shipping_quote_id IS NULL
+    OR v_attempt.status NOT IN ('rejected', 'error', 'expired', 'voided')
+    OR v_attempt.session_state IN ('creating', 'outcome_unknown')
+    OR p_amount IS DISTINCT FROM v_attempt.expected_amount
+    OR p_currency IS DISTINCT FROM v_attempt.currency
+    OR (v_order.total = v_attempt.expected_amount
+      AND v_payment.amount = v_attempt.expected_amount)
+    OR NOT EXISTS (
+      SELECT 1 FROM public.audit_logs AS audit
+      WHERE audit.entity = 'orders' AND audit.entity_id = v_order.id::text
+        AND audit.action = 'pending_order_requoted'
+        AND audit.changes -> 'old_attempt_ids' ? v_attempt.id::text
+    ) THEN
+    RETURN v_result;
+  END IF;
+
+  UPDATE public.payment_events
+  SET processing_result = 'review_required', processed_at = pg_catalog.clock_timestamp()
+  WHERE id = v_event.id AND processing_result = 'stale';
+  UPDATE public.inventory_reservations SET status = 'released'
+  WHERE order_id = v_order.id AND status = 'active';
+  UPDATE public.orders SET status = 'payment_review'
+  WHERE id = v_order.id AND status = 'pending_payment';
+  RETURN 'review_required';
+END;
+$$;
+
+
+ALTER FUNCTION "public"."process_verified_wompi_event_after_requote"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."reconcile_paid_order_inventory"("p_order_id" "uuid", "p_expected_transaction_id" "text", "p_actor_id" "uuid", "p_reason" "text", "p_expected_sku" "text", "p_expected_stock_before" integer, "p_stock_evidence" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+  v_actor_role text;
+  v_order public.orders%ROWTYPE;
+  v_attempt public.payment_attempts%ROWTYPE;
+  v_payment public.payments%ROWTYPE;
+  v_item public.order_items%ROWTYPE;
+  v_reservation public.inventory_reservations%ROWTYPE;
+  v_product public.products%ROWTYPE;
+  v_prior public.inventory_reconciliation_audit%ROWTYPE;
+  v_event_count integer;
+  v_attempt_count integer;
+  v_payment_count integer;
+  v_item_count integer;
+  v_reservation_count integer;
+  v_other_active_quantity integer;
+  v_updated_count integer;
+  v_audit_id uuid;
+  v_now timestamptz;
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the authorized backend may reconcile paid-order inventory'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_order_id IS NULL
+    OR p_expected_transaction_id IS NULL
+    OR p_expected_transaction_id !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_actor_id IS NULL
+    OR p_expected_sku IS NULL
+    OR p_expected_sku !~ '^[A-Za-z0-9_-]{1,64}$'
+    OR p_expected_stock_before IS NULL
+    OR p_expected_stock_before < 1
+    OR p_reason IS NULL
+    OR length(btrim(p_reason)) NOT BETWEEN 10 AND 500
+    OR p_stock_evidence IS NULL
+    OR length(btrim(p_stock_evidence)) NOT BETWEEN 20 AND 1000 THEN
+    RAISE EXCEPTION 'Invalid paid-order inventory reconciliation request'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT profile.role
+  INTO v_actor_role
+  FROM public.profiles AS profile
+  WHERE profile.id = p_actor_id
+    AND profile.is_active IS TRUE;
+
+  IF NOT FOUND OR v_actor_role NOT IN ('ADMIN', 'OWNER') THEN
+    RAISE EXCEPTION 'An active ADMIN or OWNER actor is required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT order_row.*
+  INTO v_order
+  FROM public.orders AS order_row
+  WHERE order_row.id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reconciliation order was not found'
+      USING ERRCODE = '55000';
+  END IF;
+
+  PERFORM attempt.id
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = v_order.id
+  ORDER BY attempt.attempt_number, attempt.id
+  FOR UPDATE;
+
+  SELECT pg_catalog.count(*)::integer
+  INTO v_attempt_count
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = v_order.id
+    AND attempt.status = 'approved'
+    AND attempt.transaction_id = p_expected_transaction_id;
+
+  IF v_attempt_count <> 1 THEN
+    RAISE EXCEPTION 'Exactly one approved attempt with the expected transaction is required'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT attempt.*
+  INTO v_attempt
+  FROM public.payment_attempts AS attempt
+  WHERE attempt.order_id = v_order.id
+    AND attempt.status = 'approved'
+    AND attempt.transaction_id = p_expected_transaction_id
+  FOR UPDATE;
+
+  SELECT pg_catalog.count(*)::integer
+  INTO v_payment_count
+  FROM public.payments AS payment
+  WHERE payment.order_id = v_order.id;
+
+  IF v_payment_count <> 1 THEN
+    RAISE EXCEPTION 'Exactly one payment is required for reconciliation'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT payment.*
+  INTO v_payment
+  FROM public.payments AS payment
+  WHERE payment.order_id = v_order.id
+  FOR UPDATE;
+
+  PERFORM reservation.id
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = v_order.id
+  ORDER BY reservation.product_id, reservation.id
+  FOR UPDATE;
+
+  PERFORM product.id
+  FROM public.products AS product
+  JOIN public.order_items AS item ON item.product_id = product.id
+  WHERE item.order_id = v_order.id
+  ORDER BY product.id
+  FOR UPDATE OF product;
+
+  SELECT reconciliation.*
+  INTO v_prior
+  FROM public.inventory_reconciliation_audit AS reconciliation
+  WHERE reconciliation.order_id = v_order.id
+    AND reconciliation.reconciliation_type = 'paid_order_inventory'
+  FOR UPDATE;
+
+  IF FOUND THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status', 'already_reconciled',
+      'reconciliation_id', v_prior.id,
+      'order_id', v_prior.order_id,
+      'product_id', v_prior.product_id,
+      'transaction_id', v_prior.transaction_id,
+      'quantity', v_prior.quantity,
+      'stock_before', v_prior.stock_before,
+      'stock_after', v_prior.stock_after
+    );
+  END IF;
+
+  IF v_order.status <> 'paid'
+    OR v_order.total <> 10010
+    OR v_order.currency <> 'COP' THEN
+    RAISE EXCEPTION 'Order must be paid for exactly 10010 COP'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF v_payment.status <> 'approved'
+    OR v_payment.payment_provider <> 'wompi'
+    OR v_payment.amount <> 10010
+    OR v_payment.currency <> 'COP'
+    OR v_payment.order_id <> v_order.id THEN
+    RAISE EXCEPTION 'Payment must be approved for exactly 10010 COP'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF v_attempt.payment_id <> v_payment.id
+    OR v_attempt.expected_amount <> 10010
+    OR v_attempt.currency <> 'COP'
+    OR v_attempt.transaction_id <> p_expected_transaction_id THEN
+    RAISE EXCEPTION 'Approved attempt does not match the expected payment transaction'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT pg_catalog.count(*)::integer
+  INTO v_event_count
+  FROM public.payment_events AS event
+  WHERE event.attempt_id = v_attempt.id
+    AND event.order_id = v_order.id
+    AND event.event_type = 'transaction.updated'
+    AND event.provider_status = 'approved'
+    AND event.processing_result = 'applied';
+
+  IF v_event_count = 0 THEN
+    RAISE EXCEPTION 'An applied approved Wompi event is required as reconciliation evidence'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT pg_catalog.count(*)::integer
+  INTO v_item_count
+  FROM public.order_items AS item
+  WHERE item.order_id = v_order.id;
+
+  IF v_item_count <> 1 THEN
+    RAISE EXCEPTION 'Exactly one order item is required for this reconciliation'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT item.*
+  INTO v_item
+  FROM public.order_items AS item
+  WHERE item.order_id = v_order.id;
+
+  IF v_item.quantity <> 1 OR v_item.sku <> p_expected_sku THEN
+    RAISE EXCEPTION 'Order item must match the expected one-unit SKU'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT pg_catalog.count(*)::integer
+  INTO v_reservation_count
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = v_order.id;
+
+  IF v_reservation_count <> 1 THEN
+    RAISE EXCEPTION 'Exactly one matching inventory reservation is required'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT reservation.*
+  INTO v_reservation
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.order_id = v_order.id
+    AND reservation.product_id = v_item.product_id;
+
+  v_now := pg_catalog.clock_timestamp();
+  IF NOT FOUND
+    OR v_reservation.status <> 'active'
+    OR v_reservation.expires_at > v_now
+    OR v_reservation.quantity <> 1 THEN
+    RAISE EXCEPTION 'Reservation must match the item, remain active, and be expired'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT product.*
+  INTO v_product
+  FROM public.products AS product
+  WHERE product.id = v_item.product_id
+  FOR UPDATE;
+
+  IF NOT FOUND
+    OR v_product.sku <> p_expected_sku
+    OR v_product.id <> v_reservation.product_id
+    OR v_product.stock <> p_expected_stock_before THEN
+    RAISE EXCEPTION 'Product identity or expected stock snapshot does not match'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.audit_logs AS audit
+    WHERE audit.entity = 'product'
+      AND audit.entity_id_uuid = v_product.id
+      AND audit.created_at >= v_order.created_at
+      AND audit.before_data ? 'stock'
+      AND audit.after_data ? 'stock'
+      AND (audit.before_data ->> 'stock') IS DISTINCT FROM (audit.after_data ->> 'stock')
+  ) THEN
+    RAISE EXCEPTION 'A prior audited product stock change prevents safe reconciliation'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT COALESCE(pg_catalog.sum(reservation.quantity), 0)::integer
+  INTO v_other_active_quantity
+  FROM public.inventory_reservations AS reservation
+  WHERE reservation.product_id = v_product.id
+    AND reservation.order_id <> v_order.id
+    AND reservation.status = 'active'
+    AND reservation.expires_at > v_now;
+
+  IF v_product.stock - 1 < v_other_active_quantity THEN
+    RAISE EXCEPTION 'Reconciliation would leave another active reservation uncovered'
+      USING ERRCODE = '55000';
+  END IF;
+
+  UPDATE public.products AS product
+  SET stock = product.stock - 1
+  WHERE product.id = v_product.id
+    AND product.stock = p_expected_stock_before
+    AND product.stock - 1 >= v_other_active_quantity;
+  GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+  IF v_updated_count <> 1 THEN
+    RAISE EXCEPTION 'Product stock changed during reconciliation'
+      USING ERRCODE = '40001';
+  END IF;
+
+  UPDATE public.inventory_reservations AS reservation
+  SET status = 'consumed'
+  WHERE reservation.id = v_reservation.id
+    AND reservation.order_id = v_order.id
+    AND reservation.product_id = v_product.id
+    AND reservation.quantity = 1
+    AND reservation.status = 'active'
+    AND reservation.expires_at <= v_now;
+  GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+  IF v_updated_count <> 1 THEN
+    RAISE EXCEPTION 'Reservation changed during reconciliation'
+      USING ERRCODE = '40001';
+  END IF;
+
+  INSERT INTO public.inventory_reconciliation_audit (
+    order_id, reconciliation_type, actor_id, reason, stock_evidence,
+    transaction_id, product_id, quantity, stock_before, stock_after
+  )
+  VALUES (
+    v_order.id, 'paid_order_inventory', p_actor_id, btrim(p_reason),
+    btrim(p_stock_evidence), v_attempt.transaction_id, v_product.id, 1,
+    v_product.stock, v_product.stock - 1
+  )
+  RETURNING id INTO v_audit_id;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status', 'reconciled',
+    'reconciliation_id', v_audit_id,
+    'order_id', v_order.id,
+    'product_id', v_product.id,
+    'transaction_id', v_attempt.transaction_id,
+    'quantity', 1,
+    'stock_before', v_product.stock,
+    'stock_after', v_product.stock - 1
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."reconcile_paid_order_inventory"("p_order_id" "uuid", "p_expected_transaction_id" "text", "p_actor_id" "uuid", "p_reason" "text", "p_expected_sku" "text", "p_expected_stock_before" integer, "p_stock_evidence" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."set_updated_at"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+BEGIN
+  NEW.updated_at = pg_catalog.now();
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."set_updated_at"() OWNER TO "postgres";
+
+SET default_tablespace = '';
+
+SET default_table_access_method = "heap";
+
+
+CREATE TABLE IF NOT EXISTS "public"."audit_logs" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "actor_id" "uuid",
+    "action" "text" NOT NULL,
+    "entity" "text" NOT NULL,
+    "entity_id" "text",
+    "entity_id_uuid" "uuid",
+    "before_data" "jsonb",
+    "after_data" "jsonb",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."audit_logs" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."categories" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "name" "text" NOT NULL,
+    "slug" "text" NOT NULL,
+    "description" "text",
+    "image" "text",
+    "image_url" "text",
+    "is_active" boolean DEFAULT true NOT NULL,
+    "sort_order" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."categories" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."home_content" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "key" "text" NOT NULL,
+    "hero_title" "text",
+    "hero_subtitle" "text",
+    "hero_image" "text",
+    "featured_category_ids" "uuid"[] DEFAULT ARRAY[]::"uuid"[] NOT NULL,
+    "featured_product_ids" "uuid"[] DEFAULT ARRAY[]::"uuid"[] NOT NULL,
+    "discounted_product_ids" "uuid"[] DEFAULT ARRAY[]::"uuid"[] NOT NULL,
+    "promo_banner" "text",
+    "newsletter_enabled" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."home_content" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."inventory_reconciliation_audit" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_id" "uuid" NOT NULL,
+    "reconciliation_type" "text" NOT NULL,
+    "actor_id" "uuid" NOT NULL,
+    "reason" "text" NOT NULL,
+    "stock_evidence" "text" NOT NULL,
+    "transaction_id" "text" NOT NULL,
+    "product_id" "uuid" NOT NULL,
+    "quantity" integer NOT NULL,
+    "stock_before" integer NOT NULL,
+    "stock_after" integer NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    CONSTRAINT "inventory_reconciliation_audit_check" CHECK (("stock_after" = ("stock_before" - "quantity"))),
+    CONSTRAINT "inventory_reconciliation_audit_quantity_check" CHECK (("quantity" > 0)),
+    CONSTRAINT "inventory_reconciliation_audit_reason_check" CHECK ((("length"("btrim"("reason")) >= 10) AND ("length"("btrim"("reason")) <= 500))),
+    CONSTRAINT "inventory_reconciliation_audit_reconciliation_type_check" CHECK (("reconciliation_type" = 'paid_order_inventory'::"text")),
+    CONSTRAINT "inventory_reconciliation_audit_stock_before_check" CHECK (("stock_before" >= 0)),
+    CONSTRAINT "inventory_reconciliation_audit_stock_evidence_check" CHECK ((("length"("btrim"("stock_evidence")) >= 20) AND ("length"("btrim"("stock_evidence")) <= 1000))),
+    CONSTRAINT "inventory_reconciliation_audit_transaction_id_check" CHECK (("transaction_id" ~ '^[A-Za-z0-9_-]{1,128}$'::"text"))
+);
+
+
+ALTER TABLE "public"."inventory_reconciliation_audit" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."inventory_reservations" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_id" "uuid" NOT NULL,
+    "product_id" "uuid" NOT NULL,
+    "quantity" integer NOT NULL,
+    "status" "text" DEFAULT 'active'::"text" NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "inventory_reservations_quantity_check" CHECK ((("quantity" >= 1) AND ("quantity" <= 20))),
+    CONSTRAINT "inventory_reservations_status_check" CHECK (("status" = ANY (ARRAY['active'::"text", 'released'::"text", 'consumed'::"text"])))
+);
+
+
+ALTER TABLE "public"."inventory_reservations" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."newsletter_subscribers" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "email" "text" NOT NULL,
+    "source" "text",
+    "status" "text" DEFAULT 'ACTIVE'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "newsletter_subscribers_status_check" CHECK (("status" = ANY (ARRAY['ACTIVE'::"text", 'UNSUBSCRIBED'::"text", 'BOUNCED'::"text"])))
+);
+
+
+ALTER TABLE "public"."newsletter_subscribers" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."order_items" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_id" "uuid" NOT NULL,
+    "product_id" "uuid" NOT NULL,
+    "product_name" "text" NOT NULL,
+    "sku" "text" NOT NULL,
+    "image_path" "text",
+    "quantity" integer NOT NULL,
+    "unit_price" numeric(12,2) NOT NULL,
+    "total_price" numeric(12,2) NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "order_items_check" CHECK (("total_price" = ("unit_price" * ("quantity")::numeric))),
+    CONSTRAINT "order_items_quantity_check" CHECK ((("quantity" >= 1) AND ("quantity" <= 20))),
+    CONSTRAINT "order_items_unit_price_check" CHECK (("unit_price" >= (0)::numeric))
+);
+
+
+ALTER TABLE "public"."order_items" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."orders" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_number" "text" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "email" "text" NOT NULL,
+    "customer_name" "text" NOT NULL,
+    "phone" "text" NOT NULL,
+    "status" "text" DEFAULT 'pending_payment'::"text" NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "currency" "text" DEFAULT 'COP'::"text" NOT NULL,
+    "subtotal" numeric(12,2) NOT NULL,
+    "discount_amount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "shipping_amount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "total" numeric(12,2) NOT NULL,
+    "payment_provider" "text" DEFAULT 'local'::"text" NOT NULL,
+    "shipping_address" "jsonb" NOT NULL,
+    "notes" "text",
+    "idempotency_key" "uuid" NOT NULL,
+    "request_hash" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "shipping_provider" "text",
+    "shipping_quote_id" "uuid",
+    "shipping_quote_snapshot" "jsonb",
+    CONSTRAINT "orders_currency_check" CHECK (("currency" = 'COP'::"text")),
+    CONSTRAINT "orders_discount_amount_check" CHECK (("discount_amount" = (0)::numeric)),
+    CONSTRAINT "orders_notes_check" CHECK ((("notes" IS NULL) OR ("length"("notes") <= 500))),
+    CONSTRAINT "orders_payment_provider_check" CHECK (("payment_provider" = 'local'::"text")),
+    CONSTRAINT "orders_request_hash_check" CHECK (("request_hash" ~ '^[0-9a-f]{64}$'::"text")),
+    CONSTRAINT "orders_shipping_address_check" CHECK ((("jsonb_typeof"("shipping_address") = 'object'::"text") AND ("octet_length"(("shipping_address")::"text") <= 4096))),
+    CONSTRAINT "orders_shipping_amount_nonnegative_check" CHECK (("shipping_amount" >= (0)::numeric)),
+    CONSTRAINT "orders_shipping_provider_check" CHECK ((("shipping_provider" IS NULL) OR ("shipping_provider" = 'coordinadora'::"text"))),
+    CONSTRAINT "orders_shipping_quote_snapshot_check" CHECK ((("shipping_quote_snapshot" IS NULL) OR ("jsonb_typeof"("shipping_quote_snapshot") = 'object'::"text"))),
+    CONSTRAINT "orders_status_wompi_check" CHECK (("status" = ANY (ARRAY['pending_payment'::"text", 'cancelled'::"text", 'paid'::"text", 'payment_review'::"text"]))),
+    CONSTRAINT "orders_subtotal_check" CHECK (("subtotal" >= (0)::numeric)),
+    CONSTRAINT "orders_total_matches_components_check" CHECK (("total" = (("subtotal" - "discount_amount") + "shipping_amount")))
+);
+
+
+ALTER TABLE "public"."orders" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."payment_attempts" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_id" "uuid" NOT NULL,
+    "payment_id" "uuid" NOT NULL,
+    "reference" "text" NOT NULL,
+    "attempt_number" integer NOT NULL,
+    "status" "text" DEFAULT 'created'::"text" NOT NULL,
+    "transaction_id" "text",
+    "expected_amount" numeric(12,2) NOT NULL,
+    "currency" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    "session_state" "text" DEFAULT 'not_started'::"text" NOT NULL,
+    "session_claim_token" "uuid",
+    "session_claim_expires_at" timestamp with time zone,
+    "checkout_url" "text",
+    "checkout_expires_at" timestamp with time zone,
+    "session_created_at" timestamp with time zone,
+    "session_error_code" "text",
+    "provider_session_id" "text",
+    "provider_session_type" "text",
+    "provider_session_expires_at" timestamp with time zone,
+    CONSTRAINT "payment_attempts_attempt_number_check" CHECK (("attempt_number" > 0)),
+    CONSTRAINT "payment_attempts_checkout_url_check" CHECK ((("checkout_url" IS NULL) OR ((("length"("checkout_url") >= 9) AND ("length"("checkout_url") <= 2048)) AND ("checkout_url" ~ '^https://[^[:space:]]+$'::"text")))),
+    CONSTRAINT "payment_attempts_currency_check" CHECK (("currency" = 'COP'::"text")),
+    CONSTRAINT "payment_attempts_expected_amount_check" CHECK (("expected_amount" >= (0)::numeric)),
+    CONSTRAINT "payment_attempts_provider_session_fields_check" CHECK (((("provider_session_id" IS NULL) AND ("provider_session_type" IS NULL) AND ("provider_session_expires_at" IS NULL)) OR (("provider_session_id" IS NOT NULL) AND ("provider_session_id" ~ '^[A-Za-z0-9_-]{1,128}$'::"text") AND ("provider_session_type" = 'payment_link'::"text") AND ("provider_session_expires_at" IS NOT NULL)))),
+    CONSTRAINT "payment_attempts_provider_session_ready_check" CHECK ((("session_state" <> 'ready'::"text") OR ("provider_session_id" IS NULL) OR (("provider_session_type" = 'payment_link'::"text") AND ("provider_session_expires_at" = "checkout_expires_at")))),
+    CONSTRAINT "payment_attempts_reference_check" CHECK (("reference" ~ '^[A-Za-z0-9_-]{1,120}$'::"text")),
+    CONSTRAINT "payment_attempts_session_claim_pair_check" CHECK ((("session_claim_token" IS NULL) = ("session_claim_expires_at" IS NULL))),
+    CONSTRAINT "payment_attempts_session_claim_state_check" CHECK ((("session_state" = 'creating'::"text") = ("session_claim_token" IS NOT NULL))),
+    CONSTRAINT "payment_attempts_session_error_check" CHECK (((("session_state" = ANY (ARRAY['retryable'::"text", 'outcome_unknown'::"text", 'failed'::"text"])) AND ("session_error_code" IS NOT NULL) AND ("session_error_code" = ANY (ARRAY['provider_retryable'::"text", 'provider_outcome_unknown'::"text", 'provider_rejected'::"text", 'claim_expired'::"text", 'reservation_invalid'::"text"]))) OR (("session_state" = 'voided'::"text") AND ("session_error_code" = 'provider_voided'::"text")) OR (("session_state" = ANY (ARRAY['not_started'::"text", 'creating'::"text", 'ready'::"text"])) AND ("session_error_code" IS NULL)))),
+    CONSTRAINT "payment_attempts_session_expiry_check" CHECK ((("checkout_expires_at" IS NULL) OR ("checkout_expires_at" > "session_created_at"))),
+    CONSTRAINT "payment_attempts_session_fields_check" CHECK (((("session_state" = 'ready'::"text") AND ("checkout_url" IS NOT NULL) AND ("checkout_expires_at" IS NOT NULL) AND ("session_created_at" IS NOT NULL) AND ("session_error_code" IS NULL)) OR (("session_state" <> 'ready'::"text") AND ("checkout_url" IS NULL) AND ("checkout_expires_at" IS NULL)))),
+    CONSTRAINT "payment_attempts_session_state_check" CHECK (("session_state" = ANY (ARRAY['not_started'::"text", 'creating'::"text", 'ready'::"text", 'retryable'::"text", 'outcome_unknown'::"text", 'failed'::"text", 'voided'::"text"]))),
+    CONSTRAINT "payment_attempts_status_check" CHECK (("status" = ANY (ARRAY['created'::"text", 'pending'::"text", 'approved'::"text", 'rejected'::"text", 'error'::"text", 'expired'::"text", 'voided'::"text"]))),
+    CONSTRAINT "payment_attempts_transaction_id_check" CHECK ((("transaction_id" IS NULL) OR (("length"("transaction_id") >= 1) AND ("length"("transaction_id") <= 128))))
+);
+
+
+ALTER TABLE "public"."payment_attempts" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."payment_events" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "event_fingerprint" "text" NOT NULL,
+    "provider_event_id" "text",
+    "attempt_id" "uuid",
+    "order_id" "uuid",
+    "provider_reference" "text" NOT NULL,
+    "event_type" "text" NOT NULL,
+    "provider_status" "text" NOT NULL,
+    "received_at" timestamp with time zone NOT NULL,
+    "processed_at" timestamp with time zone,
+    "processing_result" "text" DEFAULT 'received'::"text" NOT NULL,
+    "provider_transaction_reference" "text",
+    CONSTRAINT "payment_events_attempt_pair_check" CHECK ((("attempt_id" IS NULL) = ("order_id" IS NULL))),
+    CONSTRAINT "payment_events_event_fingerprint_check" CHECK (("event_fingerprint" ~ '^[0-9a-f]{64}$'::"text")),
+    CONSTRAINT "payment_events_event_type_check" CHECK (("event_type" = 'transaction.updated'::"text")),
+    CONSTRAINT "payment_events_processing_result_check" CHECK (("processing_result" = ANY (ARRAY['received'::"text", 'applied'::"text", 'stale'::"text", 'unmatched'::"text", 'review_required'::"text"]))),
+    CONSTRAINT "payment_events_provider_event_id_check" CHECK ((("provider_event_id" IS NULL) OR (("length"("provider_event_id") >= 1) AND ("length"("provider_event_id") <= 128)))),
+    CONSTRAINT "payment_events_provider_reference_check" CHECK ((("length"("provider_reference") >= 1) AND ("length"("provider_reference") <= 120))),
+    CONSTRAINT "payment_events_provider_status_check" CHECK (("provider_status" = ANY (ARRAY['pending'::"text", 'approved'::"text", 'rejected'::"text", 'error'::"text", 'voided'::"text"]))),
+    CONSTRAINT "payment_events_provider_transaction_reference_check" CHECK ((("provider_transaction_reference" IS NULL) OR ((("length"("provider_transaction_reference") >= 1) AND ("length"("provider_transaction_reference") <= 120)) AND ("provider_transaction_reference" ~ '^[A-Za-z0-9_-]{1,120}$'::"text"))))
+);
+
+
+ALTER TABLE "public"."payment_events" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."payments" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "order_id" "uuid" NOT NULL,
+    "payment_provider" "text" DEFAULT 'local'::"text" NOT NULL,
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "amount" numeric(12,2) NOT NULL,
+    "currency" "text" DEFAULT 'COP'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "payments_amount_check" CHECK (("amount" >= (0)::numeric)),
+    CONSTRAINT "payments_currency_check" CHECK (("currency" = 'COP'::"text")),
+    CONSTRAINT "payments_provider_wompi_check" CHECK (("payment_provider" = ANY (ARRAY['local'::"text", 'wompi'::"text"]))),
+    CONSTRAINT "payments_status_wompi_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'approved'::"text", 'rejected'::"text", 'error'::"text"])))
+);
+
+
+ALTER TABLE "public"."payments" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."products" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "category_id" "uuid" NOT NULL,
+    "slug" "text" NOT NULL,
+    "name" "text" NOT NULL,
+    "brand" "text" NOT NULL,
+    "description" "text",
+    "price" numeric(12,2) NOT NULL,
+    "compare_at_price" numeric(12,2),
+    "sku" "text" NOT NULL,
+    "stock" integer DEFAULT 0 NOT NULL,
+    "main_image" "text",
+    "images" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "sizes" "text"[] DEFAULT ARRAY[]::"text"[] NOT NULL,
+    "specifications" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "is_active" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "shipping_weight_grams" integer,
+    "shipping_length_cm" numeric(8,2),
+    "shipping_width_cm" numeric(8,2),
+    "shipping_height_cm" numeric(8,2),
+    "shipping_declared_value_cop" numeric(12,2),
+    "shipping_units_per_guide" integer,
+    CONSTRAINT "products_compare_at_price_check" CHECK ((("compare_at_price" IS NULL) OR ("compare_at_price" >= (0)::numeric))),
+    CONSTRAINT "products_images_check" CHECK (("jsonb_typeof"("images") = 'array'::"text")),
+    CONSTRAINT "products_price_check" CHECK (("price" >= (0)::numeric)),
+    CONSTRAINT "products_shipping_declared_value_cop_check" CHECK ((("shipping_declared_value_cop" IS NULL) OR ("shipping_declared_value_cop" > (0)::numeric))),
+    CONSTRAINT "products_shipping_height_cm_check" CHECK ((("shipping_height_cm" IS NULL) OR ("shipping_height_cm" > (0)::numeric))),
+    CONSTRAINT "products_shipping_length_cm_check" CHECK ((("shipping_length_cm" IS NULL) OR ("shipping_length_cm" > (0)::numeric))),
+    CONSTRAINT "products_shipping_units_per_guide_check" CHECK ((("shipping_units_per_guide" IS NULL) OR ("shipping_units_per_guide" = 1))),
+    CONSTRAINT "products_shipping_weight_grams_check" CHECK ((("shipping_weight_grams" IS NULL) OR ("shipping_weight_grams" > 0))),
+    CONSTRAINT "products_shipping_width_cm_check" CHECK ((("shipping_width_cm" IS NULL) OR ("shipping_width_cm" > (0)::numeric))),
+    CONSTRAINT "products_specifications_check" CHECK (("jsonb_typeof"("specifications") = 'array'::"text")),
+    CONSTRAINT "products_stock_check" CHECK (("stock" >= 0))
+);
+
+
+ALTER TABLE "public"."products" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."profiles" (
+    "id" "uuid" NOT NULL,
+    "email" "text",
+    "first_name" "text",
+    "last_name" "text",
+    "full_name" "text",
+    "phone" "text",
+    "role" "text" DEFAULT 'CUSTOMER'::"text" NOT NULL,
+    "is_active" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['CUSTOMER'::"text", 'OWNER'::"text", 'ADMIN'::"text", 'CATALOG_MANAGER'::"text", 'LOGISTICS'::"text", 'ACCOUNTANT'::"text"])))
+);
+
+
+ALTER TABLE "public"."profiles" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."shipping_quotes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "carrier" "text" NOT NULL,
+    "currency" "text" NOT NULL,
+    "amount_cop" numeric(12,2) NOT NULL,
+    "covered" boolean NOT NULL,
+    "estimated_delivery_business_days" integer NOT NULL,
+    "billable_weight_grams" numeric(12,2) NOT NULL,
+    "package_count" integer NOT NULL,
+    "origin_code" "text" NOT NULL,
+    "destination_code" "text" NOT NULL,
+    "address_snapshot" "jsonb" NOT NULL,
+    "items_snapshot" "jsonb" NOT NULL,
+    "products_snapshot" "jsonb" NOT NULL,
+    "subtotal_cop" numeric(12,2) NOT NULL,
+    "rate_id" "uuid" NOT NULL,
+    "rate_snapshot" "jsonb" NOT NULL,
+    "quote_snapshot" "jsonb" NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "status" "text" DEFAULT 'issued'::"text" NOT NULL,
+    "consumed_order_id" "uuid",
+    "consumed_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    CONSTRAINT "shipping_quotes_address_snapshot_check" CHECK (("jsonb_typeof"("address_snapshot") = 'object'::"text")),
+    CONSTRAINT "shipping_quotes_amount_cop_check" CHECK (("amount_cop" > (0)::numeric)),
+    CONSTRAINT "shipping_quotes_billable_weight_grams_check" CHECK (("billable_weight_grams" > (0)::numeric)),
+    CONSTRAINT "shipping_quotes_carrier_check" CHECK (("carrier" = 'coordinadora'::"text")),
+    CONSTRAINT "shipping_quotes_check" CHECK (((("status" = 'consumed'::"text") AND ("consumed_order_id" IS NOT NULL) AND ("consumed_at" IS NOT NULL)) OR (("status" <> 'consumed'::"text") AND ("consumed_order_id" IS NULL) AND ("consumed_at" IS NULL)))),
+    CONSTRAINT "shipping_quotes_covered_check" CHECK (("covered" IS TRUE)),
+    CONSTRAINT "shipping_quotes_currency_check" CHECK (("currency" = 'COP'::"text")),
+    CONSTRAINT "shipping_quotes_destination_code_check" CHECK (("destination_code" ~ '^[0-9]{8}$'::"text")),
+    CONSTRAINT "shipping_quotes_estimated_delivery_business_days_check" CHECK (("estimated_delivery_business_days" > 0)),
+    CONSTRAINT "shipping_quotes_items_snapshot_check" CHECK (("jsonb_typeof"("items_snapshot") = 'array'::"text")),
+    CONSTRAINT "shipping_quotes_origin_code_check" CHECK (("origin_code" ~ '^[0-9]{8}$'::"text")),
+    CONSTRAINT "shipping_quotes_package_count_check" CHECK (("package_count" > 0)),
+    CONSTRAINT "shipping_quotes_products_snapshot_check" CHECK (("jsonb_typeof"("products_snapshot") = 'array'::"text")),
+    CONSTRAINT "shipping_quotes_quote_snapshot_check" CHECK (("jsonb_typeof"("quote_snapshot") = 'object'::"text")),
+    CONSTRAINT "shipping_quotes_rate_snapshot_check" CHECK (("jsonb_typeof"("rate_snapshot") = 'object'::"text")),
+    CONSTRAINT "shipping_quotes_status_check" CHECK (("status" = ANY (ARRAY['issued'::"text", 'consumed'::"text", 'expired'::"text"]))),
+    CONSTRAINT "shipping_quotes_subtotal_cop_check" CHECK (("subtotal_cop" >= (0)::numeric))
+);
+
+
+ALTER TABLE "public"."shipping_quotes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."shipping_rate_audit" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "rate_id" "uuid" NOT NULL,
+    "actor_id" "uuid",
+    "action" "text" NOT NULL,
+    "before_snapshot" "jsonb",
+    "after_snapshot" "jsonb" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    CONSTRAINT "shipping_rate_audit_action_check" CHECK (("action" = ANY (ARRAY['created'::"text", 'updated'::"text", 'seeded'::"text"]))),
+    CONSTRAINT "shipping_rate_audit_after_snapshot_check" CHECK (("jsonb_typeof"("after_snapshot") = 'object'::"text")),
+    CONSTRAINT "shipping_rate_audit_check" CHECK (((("action" = 'created'::"text") AND ("actor_id" IS NOT NULL) AND ("before_snapshot" IS NULL)) OR (("action" = 'updated'::"text") AND ("actor_id" IS NOT NULL) AND ("before_snapshot" IS NOT NULL)) OR (("action" = 'seeded'::"text") AND ("actor_id" IS NULL) AND ("before_snapshot" IS NULL))))
+);
+
+
+ALTER TABLE "public"."shipping_rate_audit" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."shipping_rates" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "carrier" "text" NOT NULL,
+    "origin_code" "text" NOT NULL,
+    "origin_city" "text" NOT NULL,
+    "origin_department" "text" NOT NULL,
+    "destination_code" "text" NOT NULL,
+    "destination_city" "text" NOT NULL,
+    "destination_department" "text" NOT NULL,
+    "route_category" "text" NOT NULL,
+    "min_billable_weight_grams" integer NOT NULL,
+    "max_billable_weight_grams" integer NOT NULL,
+    "base_rate_cop" numeric(12,2) NOT NULL,
+    "handling_type" "text" NOT NULL,
+    "handling_value" numeric(8,4) NOT NULL,
+    "handling_basis" "text" NOT NULL,
+    "handling_rounding" "text" NOT NULL,
+    "tax_status" "text" DEFAULT 'unspecified'::"text" NOT NULL,
+    "estimated_delivery_business_days" integer NOT NULL,
+    "valid_from" "date" NOT NULL,
+    "valid_until" "date" NOT NULL,
+    "is_active" boolean DEFAULT false NOT NULL,
+    "created_by" "uuid",
+    "updated_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    CONSTRAINT "shipping_rates_base_rate_cop_check" CHECK (("base_rate_cop" > (0)::numeric)),
+    CONSTRAINT "shipping_rates_carrier_check" CHECK (("carrier" = 'coordinadora'::"text")),
+    CONSTRAINT "shipping_rates_check" CHECK (("max_billable_weight_grams" >= "min_billable_weight_grams")),
+    CONSTRAINT "shipping_rates_check1" CHECK (("valid_until" >= "valid_from")),
+    CONSTRAINT "shipping_rates_destination_code_check" CHECK (("destination_code" ~ '^[0-9]{8}$'::"text")),
+    CONSTRAINT "shipping_rates_estimated_delivery_business_days_check" CHECK (("estimated_delivery_business_days" > 0)),
+    CONSTRAINT "shipping_rates_handling_basis_check" CHECK (("handling_basis" = ANY (ARRAY['declared_value'::"text", 'per_guide'::"text"]))),
+    CONSTRAINT "shipping_rates_handling_rounding_check" CHECK (("handling_rounding" = ANY (ARRAY['exact'::"text", 'nearest_peso'::"text", 'up_peso'::"text", 'down_peso'::"text"]))),
+    CONSTRAINT "shipping_rates_handling_type_check" CHECK (("handling_type" = ANY (ARRAY['percentage'::"text", 'fixed'::"text"]))),
+    CONSTRAINT "shipping_rates_handling_value_check" CHECK (("handling_value" >= (0)::numeric)),
+    CONSTRAINT "shipping_rates_min_billable_weight_grams_check" CHECK (("min_billable_weight_grams" > 0)),
+    CONSTRAINT "shipping_rates_origin_code_check" CHECK (("origin_code" ~ '^[0-9]{8}$'::"text")),
+    CONSTRAINT "shipping_rates_route_category_check" CHECK (("route_category" = ANY (ARRAY['Local'::"text", 'Regional'::"text", 'Nacional'::"text", 'Zonal'::"text", 'Otros'::"text", 'Destinos especiales'::"text"]))),
+    CONSTRAINT "shipping_rates_tax_status_check" CHECK (("tax_status" = ANY (ARRAY['included'::"text", 'excluded'::"text", 'unspecified'::"text"])))
+);
+
+
+ALTER TABLE "public"."shipping_rates" OWNER TO "postgres";
+
+
+ALTER TABLE ONLY "public"."audit_logs"
+    ADD CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."categories"
+    ADD CONSTRAINT "categories_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."categories"
+    ADD CONSTRAINT "categories_slug_key" UNIQUE ("slug");
+
+
+
+ALTER TABLE ONLY "public"."home_content"
+    ADD CONSTRAINT "home_content_key_key" UNIQUE ("key");
+
+
+
+ALTER TABLE ONLY "public"."home_content"
+    ADD CONSTRAINT "home_content_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."inventory_reconciliation_audit"
+    ADD CONSTRAINT "inventory_reconciliation_audit_order_id_reconciliation_type_key" UNIQUE ("order_id", "reconciliation_type");
+
+
+
+ALTER TABLE ONLY "public"."inventory_reconciliation_audit"
+    ADD CONSTRAINT "inventory_reconciliation_audit_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."inventory_reservations"
+    ADD CONSTRAINT "inventory_reservations_order_id_product_id_key" UNIQUE ("order_id", "product_id");
+
+
+
+ALTER TABLE ONLY "public"."inventory_reservations"
+    ADD CONSTRAINT "inventory_reservations_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."newsletter_subscribers"
+    ADD CONSTRAINT "newsletter_subscribers_email_key" UNIQUE ("email");
+
+
+
+ALTER TABLE ONLY "public"."newsletter_subscribers"
+    ADD CONSTRAINT "newsletter_subscribers_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."order_items"
+    ADD CONSTRAINT "order_items_order_id_product_id_key" UNIQUE ("order_id", "product_id");
+
+
+
+ALTER TABLE ONLY "public"."order_items"
+    ADD CONSTRAINT "order_items_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_idempotency_key_key" UNIQUE ("idempotency_key");
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_order_number_key" UNIQUE ("order_number");
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_shipping_quote_id_key" UNIQUE ("shipping_quote_id");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_id_order_id_key" UNIQUE ("id", "order_id");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_order_attempt_number_key" UNIQUE ("order_id", "attempt_number");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_provider_session_id_key" UNIQUE ("provider_session_id");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_reference_key" UNIQUE ("reference");
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_transaction_id_key" UNIQUE ("transaction_id");
+
+
+
+ALTER TABLE ONLY "public"."payment_events"
+    ADD CONSTRAINT "payment_events_event_fingerprint_key" UNIQUE ("event_fingerprint");
+
+
+
+ALTER TABLE ONLY "public"."payment_events"
+    ADD CONSTRAINT "payment_events_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."payment_events"
+    ADD CONSTRAINT "payment_events_provider_event_id_key" UNIQUE ("provider_event_id");
+
+
+
+ALTER TABLE ONLY "public"."payments"
+    ADD CONSTRAINT "payments_id_order_id_key" UNIQUE ("id", "order_id");
+
+
+
+ALTER TABLE ONLY "public"."payments"
+    ADD CONSTRAINT "payments_order_id_key" UNIQUE ("order_id");
+
+
+
+ALTER TABLE ONLY "public"."payments"
+    ADD CONSTRAINT "payments_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."products"
+    ADD CONSTRAINT "products_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."products"
+    ADD CONSTRAINT "products_sku_key" UNIQUE ("sku");
+
+
+
+ALTER TABLE ONLY "public"."products"
+    ADD CONSTRAINT "products_slug_key" UNIQUE ("slug");
+
+
+
+ALTER TABLE ONLY "public"."profiles"
+    ADD CONSTRAINT "profiles_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."shipping_quotes"
+    ADD CONSTRAINT "shipping_quotes_consumed_order_id_key" UNIQUE ("consumed_order_id");
+
+
+
+ALTER TABLE ONLY "public"."shipping_quotes"
+    ADD CONSTRAINT "shipping_quotes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."shipping_rate_audit"
+    ADD CONSTRAINT "shipping_rate_audit_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."shipping_rates"
+    ADD CONSTRAINT "shipping_rates_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."shipping_rates"
+    ADD CONSTRAINT "shipping_rates_route_weight_vigency_key" UNIQUE ("carrier", "origin_code", "destination_code", "min_billable_weight_grams", "max_billable_weight_grams", "valid_from", "valid_until");
+
+
+
+CREATE INDEX "audit_logs_created_at_idx" ON "public"."audit_logs" USING "btree" ("created_at" DESC);
+
+
+
+CREATE INDEX "categories_active_sort_order_idx" ON "public"."categories" USING "btree" ("is_active", "sort_order");
+
+
+
+CREATE INDEX "inventory_reconciliation_audit_product_created_idx" ON "public"."inventory_reconciliation_audit" USING "btree" ("product_id", "created_at" DESC);
+
+
+
+CREATE INDEX "inventory_reservations_product_expiry_idx" ON "public"."inventory_reservations" USING "btree" ("product_id", "expires_at") WHERE ("status" = 'active'::"text");
+
+
+
+CREATE INDEX "newsletter_subscribers_status_idx" ON "public"."newsletter_subscribers" USING "btree" ("status");
+
+
+
+CREATE INDEX "order_items_order_id_idx" ON "public"."order_items" USING "btree" ("order_id");
+
+
+
+CREATE INDEX "orders_user_created_at_idx" ON "public"."orders" USING "btree" ("user_id", "created_at" DESC);
+
+
+
+CREATE UNIQUE INDEX "payment_attempts_one_active_per_order_idx" ON "public"."payment_attempts" USING "btree" ("order_id") WHERE ("status" = ANY (ARRAY['created'::"text", 'pending'::"text"]));
+
+
+
+CREATE INDEX "payment_attempts_payment_id_idx" ON "public"."payment_attempts" USING "btree" ("payment_id");
+
+
+
+CREATE INDEX "payment_events_order_received_at_idx" ON "public"."payment_events" USING "btree" ("order_id", "received_at" DESC) WHERE ("order_id" IS NOT NULL);
+
+
+
+CREATE INDEX "products_active_created_at_idx" ON "public"."products" USING "btree" ("is_active", "created_at" DESC);
+
+
+
+CREATE INDEX "products_category_active_idx" ON "public"."products" USING "btree" ("category_id", "is_active");
+
+
+
+CREATE INDEX "profiles_role_is_active_idx" ON "public"."profiles" USING "btree" ("role", "is_active");
+
+
+
+CREATE INDEX "shipping_quotes_issued_expiry_idx" ON "public"."shipping_quotes" USING "btree" ("expires_at") WHERE ("status" = 'issued'::"text");
+
+
+
+CREATE INDEX "shipping_quotes_user_created_idx" ON "public"."shipping_quotes" USING "btree" ("user_id", "created_at" DESC);
+
+
+
+CREATE INDEX "shipping_rate_audit_rate_created_idx" ON "public"."shipping_rate_audit" USING "btree" ("rate_id", "created_at" DESC);
+
+
+
+CREATE INDEX "shipping_rates_active_destination_idx" ON "public"."shipping_rates" USING "btree" ("carrier", "destination_code", "valid_from", "valid_until") WHERE "is_active";
+
+
+
+CREATE OR REPLACE TRIGGER "categories_set_updated_at" BEFORE UPDATE ON "public"."categories" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "home_content_set_updated_at" BEFORE UPDATE ON "public"."home_content" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "newsletter_subscribers_set_updated_at" BEFORE UPDATE ON "public"."newsletter_subscribers" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "orders_idempotency_immutable" BEFORE DELETE OR UPDATE ON "public"."orders" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_order_idempotency_mutation"();
+
+
+
+CREATE OR REPLACE TRIGGER "orders_set_updated_at" BEFORE UPDATE ON "public"."orders" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "products_set_updated_at" BEFORE UPDATE ON "public"."products" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "profiles_set_updated_at" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
+ALTER TABLE ONLY "public"."audit_logs"
+    ADD CONSTRAINT "audit_logs_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."inventory_reconciliation_audit"
+    ADD CONSTRAINT "inventory_reconciliation_audit_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."profiles"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."inventory_reconciliation_audit"
+    ADD CONSTRAINT "inventory_reconciliation_audit_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."inventory_reconciliation_audit"
+    ADD CONSTRAINT "inventory_reconciliation_audit_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."inventory_reservations"
+    ADD CONSTRAINT "inventory_reservations_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."inventory_reservations"
+    ADD CONSTRAINT "inventory_reservations_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."order_items"
+    ADD CONSTRAINT "order_items_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."order_items"
+    ADD CONSTRAINT "order_items_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_shipping_quote_id_fkey" FOREIGN KEY ("shipping_quote_id") REFERENCES "public"."shipping_quotes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."orders"
+    ADD CONSTRAINT "orders_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."payment_attempts"
+    ADD CONSTRAINT "payment_attempts_payment_order_fkey" FOREIGN KEY ("payment_id", "order_id") REFERENCES "public"."payments"("id", "order_id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."payment_events"
+    ADD CONSTRAINT "payment_events_attempt_order_fkey" FOREIGN KEY ("attempt_id", "order_id") REFERENCES "public"."payment_attempts"("id", "order_id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."payment_events"
+    ADD CONSTRAINT "payment_events_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."payments"
+    ADD CONSTRAINT "payments_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."products"
+    ADD CONSTRAINT "products_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."profiles"
+    ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."shipping_quotes"
+    ADD CONSTRAINT "shipping_quotes_consumed_order_id_fkey" FOREIGN KEY ("consumed_order_id") REFERENCES "public"."orders"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."shipping_quotes"
+    ADD CONSTRAINT "shipping_quotes_rate_id_fkey" FOREIGN KEY ("rate_id") REFERENCES "public"."shipping_rates"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."shipping_quotes"
+    ADD CONSTRAINT "shipping_quotes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."shipping_rate_audit"
+    ADD CONSTRAINT "shipping_rate_audit_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."profiles"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."shipping_rate_audit"
+    ADD CONSTRAINT "shipping_rate_audit_rate_id_fkey" FOREIGN KEY ("rate_id") REFERENCES "public"."shipping_rates"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."shipping_rates"
+    ADD CONSTRAINT "shipping_rates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."shipping_rates"
+    ADD CONSTRAINT "shipping_rates_updated_by_fkey" FOREIGN KEY ("updated_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE "public"."audit_logs" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."categories" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "categories_public_read" ON "public"."categories" FOR SELECT TO "authenticated", "anon" USING (("is_active" IS TRUE));
+
+
+
+ALTER TABLE "public"."home_content" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "home_content_public_read" ON "public"."home_content" FOR SELECT TO "authenticated", "anon" USING (true);
+
+
+
+ALTER TABLE "public"."inventory_reconciliation_audit" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."inventory_reservations" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."newsletter_subscribers" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."order_items" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "order_items_select_own" ON "public"."order_items" FOR SELECT TO "authenticated" USING ((EXISTS ( SELECT 1
+   FROM "public"."orders" "order_row"
+  WHERE (("order_row"."id" = "order_items"."order_id") AND ("order_row"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
+
+
+
+ALTER TABLE "public"."orders" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "orders_select_own" ON "public"."orders" FOR SELECT TO "authenticated" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
+ALTER TABLE "public"."payment_attempts" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."payment_events" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."payments" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."products" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "products_public_read" ON "public"."products" FOR SELECT TO "authenticated", "anon" USING (("is_active" IS TRUE));
+
+
+
+ALTER TABLE "public"."profiles" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "profiles_self_select" ON "public"."profiles" FOR SELECT TO "authenticated" USING ((( SELECT "auth"."uid"() AS "uid") = "id"));
+
+
+
+ALTER TABLE "public"."shipping_quotes" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "shipping_quotes_select_own" ON "public"."shipping_quotes" FOR SELECT TO "authenticated" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
+ALTER TABLE "public"."shipping_rate_audit" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."shipping_rates" ENABLE ROW LEVEL SECURITY;
+
+
+GRANT USAGE ON SCHEMA "public" TO "postgres";
+GRANT USAGE ON SCHEMA "public" TO "anon";
+GRANT USAGE ON SCHEMA "public" TO "authenticated";
+GRANT USAGE ON SCHEMA "public" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_upsert_coordinadora_shipping_rate"("p_actor_id" "uuid", "p_rate_id" "uuid", "p_rate" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_upsert_coordinadora_shipping_rate"("p_actor_id" "uuid", "p_rate_id" "uuid", "p_rate" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."cancel_pending_order"("p_order_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cancel_pending_order"("p_order_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."claim_payment_session"("p_order_id" "uuid", "p_user_id" "uuid", "p_claim_token" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."claim_payment_session"("p_order_id" "uuid", "p_user_id" "uuid", "p_claim_token" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."complete_payment_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."complete_payment_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."complete_payment_session_with_provider_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone, "p_provider_session_id" "text", "p_provider_session_type" "text", "p_provider_session_expires_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."complete_payment_session_with_provider_session"("p_attempt_id" "uuid", "p_claim_token" "uuid", "p_outcome" "text", "p_transaction_id" "text", "p_checkout_url" "text", "p_expires_at" timestamp with time zone, "p_provider_session_id" "text", "p_provider_session_type" "text", "p_provider_session_expires_at" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."confirm_pending_order_requote"("p_order_id" "uuid", "p_user_id" "uuid", "p_shipping_quote_id" "uuid", "p_destination_code" "text", "p_address" "jsonb", "p_items" "jsonb", "p_confirmed_total" numeric, "p_expected_updated_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."confirm_pending_order_requote"("p_order_id" "uuid", "p_user_id" "uuid", "p_shipping_quote_id" "uuid", "p_destination_code" "text", "p_address" "jsonb", "p_items" "jsonb", "p_confirmed_total" numeric, "p_expected_updated_at" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."create_pending_order"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."create_pending_order"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."create_pending_order_without_shipping"("p_user_id" "uuid", "p_idempotency_key" "uuid", "p_request" "jsonb") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."handle_auth_user_created"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."lookup_payment_link_session"("p_provider_session_id" "text", "p_expected_user_id" "uuid", "p_expected_order_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."lookup_payment_link_session"("p_provider_session_id" "text", "p_expected_user_id" "uuid", "p_expected_order_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."lookup_payment_link_session_by_reference"("p_internal_reference" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."lookup_payment_link_session_by_reference"("p_internal_reference" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."prevent_order_idempotency_mutation"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."process_verified_wompi_event"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."process_verified_wompi_event_after_requote"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."process_verified_wompi_event_after_requote"("p_event_fingerprint" "text", "p_provider_event_id" "text", "p_reference" "text", "p_transaction_id" "text", "p_event_type" "text", "p_provider_status" "text", "p_amount" numeric, "p_currency" "text", "p_received_at" timestamp with time zone, "p_provider_transaction_reference" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."reconcile_paid_order_inventory"("p_order_id" "uuid", "p_expected_transaction_id" "text", "p_actor_id" "uuid", "p_reason" "text", "p_expected_sku" "text", "p_expected_stock_before" integer, "p_stock_evidence" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."reconcile_paid_order_inventory"("p_order_id" "uuid", "p_expected_transaction_id" "text", "p_actor_id" "uuid", "p_reason" "text", "p_expected_sku" "text", "p_expected_stock_before" integer, "p_stock_evidence" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."set_updated_at"() FROM PUBLIC;
+
+
+
+GRANT SELECT,INSERT ON TABLE "public"."audit_logs" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."categories" TO "anon";
+GRANT SELECT ON TABLE "public"."categories" TO "authenticated";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."categories" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."home_content" TO "anon";
+GRANT SELECT ON TABLE "public"."home_content" TO "authenticated";
+GRANT SELECT,UPDATE ON TABLE "public"."home_content" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."inventory_reconciliation_audit" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."inventory_reservations" TO "service_role";
+
+
+
+GRANT INSERT ON TABLE "public"."newsletter_subscribers" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."order_items" TO "authenticated";
+GRANT SELECT ON TABLE "public"."order_items" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."orders" TO "service_role";
+
+
+
+GRANT SELECT("id") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("order_number") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("user_id") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("email") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("customer_name") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("phone") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("status") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("expires_at") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("currency") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("subtotal") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("discount_amount") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("shipping_amount") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("total") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("payment_provider") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("shipping_address") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("notes") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("created_at") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT("updated_at") ON TABLE "public"."orders" TO "authenticated";
+
+
+
+GRANT SELECT ON TABLE "public"."payment_attempts" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."payments" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."products" TO "anon";
+GRANT SELECT ON TABLE "public"."products" TO "authenticated";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."products" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT SELECT("id") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT UPDATE("first_name") ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT UPDATE("last_name") ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT UPDATE("full_name") ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT UPDATE("phone") ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT SELECT("role") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("is_active") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT,INSERT ON TABLE "public"."shipping_quotes" TO "service_role";
+GRANT SELECT ON TABLE "public"."shipping_quotes" TO "authenticated";
+
+
+
+GRANT SELECT ON TABLE "public"."shipping_rates" TO "service_role";
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT UPDATE ON SEQUENCES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT UPDATE ON SEQUENCES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT UPDATE ON SEQUENCES TO "service_role";
+
+
+
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
+
+
+
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLES TO "service_role";
+
+
+
+
+
+
+

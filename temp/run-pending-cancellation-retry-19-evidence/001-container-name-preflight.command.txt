@@ -1,0 +1,1 @@
+"C:\Program Files\Docker\Docker\resources\bin\docker.exe" container ls --all --filter name=urban-sport-store-cancel-pg-20261123-retry-19 --format {{.Names}}

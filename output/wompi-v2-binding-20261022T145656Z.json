@@ -1,0 +1,103 @@
+{
+  "Result": "FAIL",
+  "Reason": "Binding activo o pertenencia a red distintos de lo aprobado.",
+  "ProjectId": "urban_sport_wompi_validation_v2",
+  "Workdir": "supabase-wompi-validation-v2",
+  "Network": "urban_sport_wompi_validation_v2_loopback",
+  "BaselineContainer": null,
+  "AttemptStartUtc": "2026-10-22T14:56:59.4175491Z",
+  "ContainerWhileRunning": {
+    "Id": "afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29",
+    "Name": "/supabase_db_urban_sport_wompi_validation_v2",
+    "Status": "running",
+    "StartedAt": "2026-10-22T14:57:01.850661617Z",
+    "FinishedAt": "0001-01-01T00:00:00Z",
+    "ExitCode": 0,
+    "OOMKilled": false,
+    "StateError": "",
+    "RestartCount": 0,
+    "Image": "public.ecr.aws/supabase/postgres:17.6.1.156",
+    "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+    "HostConfigPortBindings": {
+      "5432/tcp": [
+        {
+          "HostIp": "",
+          "HostPort": "55720"
+        }
+      ]
+    },
+    "NetworkSettingsPorts": {
+      "5432/tcp": [
+        {
+          "HostIp": "0.0.0.0",
+          "HostPort": "55720"
+        },
+        {
+          "HostIp": "::",
+          "HostPort": "55720"
+        }
+      ]
+    },
+    "Networks": {
+      "urban_sport_wompi_validation_v2_loopback": {
+        "Aliases": [
+          "db",
+          "db.supabase.internal"
+        ],
+        "DNSNames": [
+          "supabase_db_urban_sport_wompi_validation_v2",
+          "db",
+          "db.supabase.internal",
+          "afae2a9e1c59"
+        ],
+        "DriverOpts": null,
+        "EndpointID": "b9383bcb2a42a1df78daea81a6b2124d45314c7414d117397fe22472eb0f803b",
+        "Gateway": "172.21.0.1",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "GwPriority": 0,
+        "IPAMConfig": null,
+        "IPAddress": "172.21.0.2",
+        "IPPrefixLen": 16,
+        "IPv6Gateway": "",
+        "Links": null,
+        "MacAddress": "fa:c0:e1:a2:9b:e5",
+        "NetworkID": "f37aa35ccc95f50bd6b319e93503f42310c5771e81b8de32be6714f6cfe59470"
+      }
+    },
+    "ProjectLabel": "urban_sport_wompi_validation_v2"
+  },
+  "SpontaneousExit": null,
+  "TimestampedLogs": [],
+  "Events": [
+    "1792681021|create|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681021|mount|supabase_db_urban_sport_wompi_validation_v2|<no value>|<no value>|<no value>|<no value>",
+    "1792681022|start|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681022|kill|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|2",
+    "1792681032|exec_create: pg_isready -U postgres -h 127.0.0.1 -p 5432|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681032|exec_start: pg_isready -U postgres -h 127.0.0.1 -p 5432|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681032|exec_die|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|0|<no value>",
+    "1792681032|health_status: healthy|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681032|kill|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|9",
+    "1792681033|unmount|supabase_db_urban_sport_wompi_validation_v2|<no value>|<no value>|<no value>|<no value>",
+    "1792681033|stop|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|<no value>|<no value>",
+    "1792681033|die|afae2a9e1c59351c14cc189d91ec1b32ccaa6d91770eeba3526de96ef66efc29|supabase_db_urban_sport_wompi_validation_v2|public.ecr.aws/supabase/postgres:17.6.1.156|137|<no value>"
+  ],
+  "StartAttempted": true,
+  "CliPid": 31356,
+  "CliExitCode": -1,
+  "CliTerminatedByScript": true,
+  "CliStdoutFiltered": [],
+  "CliStderrFiltered": [
+    "[stderr] Starting database from backup..."
+  ],
+  "EventPid": 28936,
+  "ScriptStopIssuedUtc": "2026-10-22T14:57:02.7765414Z",
+  "ScriptStopExitCode": 0,
+  "FinalContainerState": "exited",
+  "FinalPort55720Free": true,
+  "FinalVolumes": [
+    "supabase_db_urban_sport_wompi_validation_v2",
+    "supabase_edge_runtime_urban_sport_wompi_validation_v2"
+  ]
+}

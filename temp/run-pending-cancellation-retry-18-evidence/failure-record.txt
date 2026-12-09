@@ -1,0 +1,20 @@
+
+
+PSMessageDetails      : 
+Exception             : System.Management.Automation.RuntimeException: Docker command failed (3): B-source-migrations
+TargetObject          : Docker command failed (3): B-source-migrations
+CategoryInfo          : OperationStopped: (Docker command ...urce-migrations:String) [], RuntimeException
+FullyQualifiedErrorId : Docker command failed (3): B-source-migrations
+ErrorDetails          : 
+InvocationInfo        : System.Management.Automation.InvocationInfo
+ScriptStackTrace      : en Invoke-Docker, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 201
+                        en Invoke-Psql, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 212
+                        en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 764
+                        en <ScriptBlock>, <sin archivo>: línea 2
+PipelineIterationInfo : {}
+
+
+

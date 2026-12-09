@@ -1,0 +1,74 @@
+{
+  "RunId": "5e2e971ef4d74ba6a1bd1a90722ad2cb",
+  "DockerOSType": "linux",
+  "InspectedUtc": "2026-10-23",
+  "EvidenceSource": "Live Docker inspection before cleanup; this is not a complete original docker inspect record.",
+  "Container": {
+    "Id": "9151e6e967c062b44e6811ecbe31b609c3c25686e44f853242d09dc58b9af1ce",
+    "Name": "/wompi_dbtest_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "State": "created",
+    "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+    "ConfiguredImage": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+    "Labels": {
+      "com.urban-sport.ephemeral-test": "5e2e971ef4d74ba6a1bd1a90722ad2cb"
+    },
+    "Mounts": [
+      {
+        "Type": "volume",
+        "Name": "wompi_dbtest_data_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+        "Destination": "/var/lib/postgresql/data",
+        "RW": true,
+        "Source": "/var/lib/docker/volumes/wompi_dbtest_data_5e2e971ef4d74ba6a1bd1a90722ad2cb/_data"
+      },
+      {
+        "Type": "bind",
+        "Destination": "/fixtures",
+        "RW": false,
+        "Source": "/run/desktop/mnt/host/c/Users/crist/AppData/Local/Temp/wompi-dbtest-fixtures-5e2e971ef4d74ba6a1bd1a90722ad2cb"
+      }
+    ],
+    "Networks": {
+      "wompi_dbtest_net_5e2e971ef4d74ba6a1bd1a90722ad2cb": {
+        "NetworkID": "77d0ab3fd2766e75b5479daf99a300daa4e341daf2c317beddb72857b1703043",
+        "EndpointID": "",
+        "IPAddress": ""
+      }
+    },
+    "HostPortBindings": {},
+    "NetworkPorts": {}
+  },
+  "Volume": {
+    "Name": "wompi_dbtest_data_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "Driver": "local",
+    "Labels": {
+      "com.urban-sport.ephemeral-test": "5e2e971ef4d74ba6a1bd1a90722ad2cb"
+    },
+    "Users": [
+      "9151e6e967c062b44e6811ecbe31b609c3c25686e44f853242d09dc58b9af1ce"
+    ]
+  },
+  "Network": {
+    "Id": "77d0ab3fd2766e75b5479daf99a300daa4e341daf2c317beddb72857b1703043",
+    "Name": "wompi_dbtest_net_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "Driver": "bridge",
+    "Internal": true,
+    "Labels": {
+      "com.urban-sport.ephemeral-test": "5e2e971ef4d74ba6a1bd1a90722ad2cb"
+    },
+    "Endpoints": {}
+  },
+  "FixtureDirectory": {
+    "Path": "C:\\Users\\crist\\AppData\\Local\\Temp\\wompi-dbtest-fixtures-5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "Attributes": "Directory",
+    "IsReparsePoint": false,
+    "Files": [
+      { "Path": "00000000000000_wompi_validation_pre_a3_a4.sql", "Length": 4842, "SHA256": "3A1BD5651104556E4907632D013078C9EF4F69282A3E6646782686C57EA28491" },
+      { "Path": "20261021000200_production_payment_shipping_tables.sql", "Length": 14729, "SHA256": "412497413B8B46C523E9A3378DDC1C34F892B28388BDB040CF5F441512723AE9" },
+      { "Path": "20261021000300_production_requote_rpcs.sql", "Length": 50596, "SHA256": "64D06F4EFB5D78CC8B8BDA704EE7AE10F4C6A07ED1466924A8D0F03B448A420F" },
+      { "Path": "20261021221516_production_wompi_payment_link_sessions.sql", "Length": 9360, "SHA256": "03FB891D2562CE720F56377BF71F53C39578D13EB9C223D2EB392EBAA1E39492" },
+      { "Path": "20261021221516_production_wompi_payment_link_sessions.test.sql", "Length": 23664, "SHA256": "A1682ECF52CB6410F851E94A390EACD2015B1522461782E70AC515AE942420EE" },
+      { "Path": "wompi-auth-jwt-bootstrap.sql", "Length": 602, "SHA256": "2403B7576469B56C7093CBE63B8F16BC0C152641870B91255ABB7A401B8A33AA" }
+    ]
+  },
+  "PreservedReport": "results.json"
+}

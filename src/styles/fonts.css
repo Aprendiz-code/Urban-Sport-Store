@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap');
+
+:root {
+	--font-body: "Barlow", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--font-brand: "Barlow", sans-serif;
+}
+
+body,
+p,
+span,
+input,
+select,
+textarea,
+button,
+nav {
+	font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-family: var(--font-body);
+	font-weight: 600;
+	letter-spacing: 0;
+}
+
+button {
+	font-weight: 700;
+}
+
+.font-display {
+	font-family: var(--font-body);
+	font-weight: 600 !important;
+	letter-spacing: 0;
+}
+
+.brand-lockup {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	line-height: 0.9;
+}
+
+.brand-wordmark {
+	font-family: var(--font-brand);
+	font-weight: 700;
+	letter-spacing: 0;
+	font-size: clamp(1.15rem, 0.9rem + 0.7vw, 2.1rem);
+	line-height: 0.85;
+}
+
+.brand-urban {
+	color: #0f172a;
+}
+
+.brand-sport {
+	color: var(--brand-primary-ink);
+}
+
+.brand-sub {
+	font-family: var(--font-body);
+	font-size: 0.6rem;
+	font-weight: 500;
+	letter-spacing: 0;
+	color: #64748b;
+	text-transform: uppercase;
+	line-height: 1.2;
+	margin-top: 0.15rem;
+}
+
+.price {
+	font-family: var(--font-body) !important;
+	font-weight: 700 !important;
+	letter-spacing: 0;
+}

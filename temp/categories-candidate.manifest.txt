@@ -1,0 +1,12 @@
+base_commit=fdd6e2ed8ed0816cbe42dccc377822b80e6ea0bc
+result_tree=09f5712e7f4d0caed7f160c07a3071bb77def6f3
+changed_paths_tree=1758d0ccc9a0966ae768e638bfac5046c792f426
+file_count=4
+modified_count=3
+added_count=1
+paths:
+src/app/App.tsx
+src/app/admin-products-source.test.ts
+src/lib/admin-api.ts
+e2e/tests/admin-product-category.spec.ts
+main_index_sha256=1B1B2B5CAA78767797D8A7204A96E4F93BE1B922A834DE903C21BF789869FBC6

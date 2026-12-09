@@ -1,0 +1,412 @@
+diff --git a/e2e/tests/admin-product-category.spec.ts b/e2e/tests/admin-product-category.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f493713f9615d23d80812e21c49d7e929c998f8b
+--- /dev/null
++++ b/e2e/tests/admin-product-category.spec.ts
+@@ -0,0 +1,191 @@
++import { test, expect, type Page, type Route } from '@playwright/test';
++
++const USER_ID = '11111111-1111-4111-8111-111111111111';
++const PRODUCT_ID = '22222222-2222-4222-8222-222222222222';
++const ORIGINAL_CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
++const TARGET_CATEGORY_ID = '44444444-4444-4444-8444-444444444444';
++const OTHER_CATEGORY_ID = '55555555-5555-4555-8555-555555555555';
++
++const categories = [
++  { id: ORIGINAL_CATEGORY_ID, name: 'Urbano', slug: 'urbano', is_active: true },
++  { id: TARGET_CATEGORY_ID, name: 'Running', slug: 'running', is_active: true },
++  { id: OTHER_CATEGORY_ID, name: 'Tercera categoría', slug: 'tercera', is_active: true },
++];
++
++function createProduct(categoryId: string | null = ORIGINAL_CATEGORY_ID) {
++  return {
++    id: PRODUCT_ID,
++    name: 'Producto legacy de prueba',
++    slug: 'producto-legacy-de-prueba',
++    brand: 'Marca local',
++    description: 'Producto usado exclusivamente por el test runtime.',
++    price: 24000,
++    stock: 4,
++    sku: 'E2E-CATEGORY-1',
++    category_id: categoryId,
++    main_image: 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',
++    images: [],
++    sizes: [],
++    is_active: true,
++    created_at: '2026-01-01T00:00:00.000Z',
++  };
++}
++
++async function installMocks(
++  page: Page,
++  role: 'ADMIN' | 'LOGISTICS',
++  baseURL?: string,
++  productCategoryId: string | null = ORIGINAL_CATEGORY_ID,
++  failFirstUpdate = true,
++) {
++  const product = createProduct(productCategoryId);
++  const patchRequests: Array<{ body: unknown; authorization: string | null }> = [];
++  const externalRequests: string[] = [];
++  let updateAttempts = 0;
++  const appOrigin = new URL(baseURL ?? 'http://localhost:5173').origin;
++  const expectedStaticHosts = new Set(['fonts.googleapis.com', 'images.unsplash.com']);
++
++  await page.route('**/*', async (route: Route) => {
++    const request = route.request();
++    const url = new URL(request.url());
++    const path = url.pathname;
++    const json = (body: unknown, status = 200) => route.fulfill({
++      status,
++      contentType: 'application/json',
++      body: JSON.stringify(body),
++    });
++
++    if (path.endsWith('/auth/v1/token')) {
++      return json({
++        access_token: `mock-${role.toLowerCase()}-access-token`,
++        token_type: 'bearer',
++        expires_in: 3600,
++        refresh_token: 'mock-refresh-token',
++        user: { id: USER_ID, email: 'category-e2e@example.test', app_metadata: { provider: 'email' }, user_metadata: {} },
++      });
++    }
++    if (path.endsWith('/auth/v1/user')) {
++      return json({ id: USER_ID, email: 'category-e2e@example.test', app_metadata: { provider: 'email' }, user_metadata: {} });
++    }
++    if (path.includes('/rest/v1/profiles')) {
++      return json([{ id: USER_ID, role, is_active: true }]);
++    }
++    if (path === '/api/home' && request.method() === 'GET') return json({ data: {} });
++    if (path === '/api/products' && request.method() === 'GET') return json({ data: [product] });
++    if (path === '/api/categories' && request.method() === 'GET') return json({ data: categories });
++    if (path === '/api/admin/products' && request.method() === 'GET') return json({ data: [product] });
++    if (path === `/api/admin/products/${PRODUCT_ID}` && request.method() === 'PATCH') {
++      patchRequests.push({
++        body: request.postDataJSON(),
++        authorization: request.headers()['authorization'] ?? null,
++      });
++      updateAttempts += 1;
++      if (role !== 'ADMIN') return json({ error: { message: 'No autorizado.' } }, 403);
++      if (failFirstUpdate && updateAttempts === 1) {
++        await new Promise((resolve) => setTimeout(resolve, 300));
++        return json({ error: { message: 'Fallo temporal simulado.' } }, 500);
++      }
++      const body = request.postDataJSON() as { category_id?: string };
++      product.category_id = body.category_id ?? product.category_id;
++      return json({ data: product });
++    }
++    if (path === '/api/admin/audit' && request.method() === 'GET') return json({ data: [] });
++    if (path === '/api/admin/dashboard' && request.method() === 'GET') {
++      return json({ data: { orders: { status: 'empty', total: 0, recent: [] }, customers: { status: 'empty', total: 0 }, sales: { status: 'empty', paid_orders: 0, total_7d: 0, period_start: null, period_end: null }, category_sales_status: 'empty' } });
++    }
++    if (path === '/api/admin/home-content' && request.method() === 'GET') return json({ data: {} });
++    if (path === '/api/account/profile' && request.method() === 'GET') {
++      return json({ data: { id: USER_ID, email: 'category-e2e@example.test', firstName: 'Test', lastName: 'Category', fullName: 'Test Category', phone: null } });
++    }
++
++    if (url.origin !== appOrigin) {
++      if (!expectedStaticHosts.has(url.hostname)) externalRequests.push(request.url());
++      return route.abort();
++    }
++    if (path.startsWith('/api/')) {
++      externalRequests.push(request.url());
++      return json({ error: { message: 'Unexpected local API request in category E2E.' } }, 500);
++    }
++    return route.continue();
++  });
++
++  return { patchRequests, externalRequests };
++}
++
++async function signIn(page: Page) {
++  await page.goto('/login');
++  await page.locator('#auth-email').fill('category-e2e@example.test');
++  await page.locator('#auth-password').fill('local-mock-password');
++  await page.locator('button[type="submit"]').click();
++}
++
++test('category editing is isolated, retryable, single-submit and keyboard accessible', async ({ page, baseURL }) => {
++  const { patchRequests, externalRequests } = await installMocks(page, 'ADMIN', baseURL);
++  await signIn(page);
++  await page.getByRole('button', { name: 'Productos', exact: true }).click();
++
++  const row = page.getByRole('row', { name: /Producto legacy de prueba/ });
++  const rowActions = row.locator('summary[aria-label^="Acciones para"]');
++  await expect(row).toBeVisible();
++  await rowActions.click();
++  await row.getByRole('button', { name: 'Editar', exact: true }).click();
++  await expect(page.locator('#admin-product-category')).toHaveValue(ORIGINAL_CATEGORY_ID);
++  await page.keyboard.press('Escape');
++  await expect(page.getByRole('dialog', { name: 'Editar producto' })).toHaveCount(0);
++
++  await rowActions.click();
++  const changeButton = row.getByRole('button', { name: 'Cambiar categoría' });
++  await changeButton.click();
++  const categoryDialog = page.getByRole('dialog', { name: 'Cambiar categoría' });
++  await expect(categoryDialog).toBeVisible();
++  await page.keyboard.press('Escape');
++  await expect(categoryDialog).toHaveCount(0);
++  await expect(rowActions).toBeFocused();
++
++  await rowActions.click();
++  await row.getByRole('button', { name: 'Cambiar categoría' }).click();
++  await page.getByLabel('Nueva categoría').selectOption(OTHER_CATEGORY_ID);
++  await page.getByRole('button', { name: 'Guardar categoría' }).dblclick();
++
++  await expect(page.getByRole('alert')).toContainText('Fallo temporal simulado.');
++  await expect(row).toContainText('Urbano');
++  expect(patchRequests).toHaveLength(1);
++  expect(patchRequests[0].body).toEqual({ category_id: OTHER_CATEGORY_ID });
++  expect(patchRequests[0].authorization).toMatch(/^Bearer mock-admin-access-token$/);
++
++  await page.getByRole('button', { name: 'Guardar categoría' }).click();
++  await expect(row).toContainText('Tercera categoría');
++  await expect(categoryDialog).toHaveCount(0);
++  expect(patchRequests).toHaveLength(2);
++  expect(patchRequests[1].body).toEqual({ category_id: OTHER_CATEGORY_ID });
++  expect(externalRequests).toEqual([]);
++});
++
++test('a product with no previous category can be assigned an existing category', async ({ page, baseURL }) => {
++  const { patchRequests, externalRequests } = await installMocks(page, 'ADMIN', baseURL, null, false);
++  await signIn(page);
++  await page.getByRole('button', { name: 'Productos', exact: true }).click();
++
++  const row = page.getByRole('row', { name: /Producto legacy de prueba/ });
++  await expect(row).toContainText('Sin categoría');
++  await row.locator('summary[aria-label^="Acciones para"]').click();
++  await row.getByRole('button', { name: 'Cambiar categoría' }).click();
++  await page.getByLabel('Nueva categoría').selectOption(TARGET_CATEGORY_ID);
++  await page.getByRole('button', { name: 'Guardar categoría' }).click();
++
++  await expect(row).toContainText('Running');
++  expect(patchRequests).toHaveLength(1);
++  expect(patchRequests[0].body).toEqual({ category_id: TARGET_CATEGORY_ID });
++  expect(externalRequests).toEqual([]);
++});
++
++test('a user without products.write cannot open or submit category changes', async ({ page, baseURL }) => {
++  const { patchRequests, externalRequests } = await installMocks(page, 'LOGISTICS', baseURL);
++  await signIn(page);
++  await page.goto('/?view=admin&adminSection=products');
++
++  await expect(page.getByRole('alert')).toContainText('No tienes permisos para acceder a esta sección.');
++  await expect(page.getByRole('button', { name: 'Cambiar categoría' })).toHaveCount(0);
++  expect(patchRequests).toHaveLength(0);
++  expect(externalRequests).toEqual([]);
++});
+\ No newline at end of file
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index b28733fffafb1c6de77b41b834ddca4595202913..e4bc723b2d308334685c4f334b0da66c9ea00c04 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -3100,7 +3100,7 @@ function AccountPage({ onNavigate, onLogout, authUser, addresses, onCreateAddres
+ 
+ // ─── ADMIN DASHBOARD ──────────────────────────────────────────────────────────
+ 
+-function AdminDashboard({ onNavigate, products, productsStatus, productsError, onRetryProducts, categories, createProduct, updateProduct, setProductActive, adjustStock, productRefresh, initialSection, adminRole, homeContent, setHomeContent, homePreviewProducts, setHomePreviewProducts, homeSaleProducts, setHomeSaleProducts, homeNewArrivals, setHomeNewArrivals, saveHomeContent, homeContentSaving, backendAdminAvailable }: {
++function AdminDashboard({ onNavigate, products, productsStatus, productsError, onRetryProducts, categories, createProduct, updateProduct, changeProductCategory, setProductActive, adjustStock, productRefresh, initialSection, adminRole, homeContent, setHomeContent, homePreviewProducts, setHomePreviewProducts, homeSaleProducts, setHomeSaleProducts, homeNewArrivals, setHomeNewArrivals, saveHomeContent, homeContentSaving, backendAdminAvailable }: {
+   onNavigate: (v: View) => void;
+   products: Product[];
+   productsStatus: ProductsStatus;
+@@ -3109,6 +3109,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+   categories: CategoryOption[];
+   createProduct: (product: Omit<Product, "id">) => Promise<void>;
+   updateProduct: (productId: string, updates: Partial<Product>) => Promise<void>;
++  changeProductCategory: (productId: string, categoryId: string) => Promise<void>;
+   setProductActive: (productId: string, isActive: boolean) => Promise<void>;
+   adjustStock: (productId: string, movementType: 'in' | 'out' | 'correction', quantity: number, reason: string) => Promise<void>;
+   productRefresh: number;
+@@ -3137,6 +3138,12 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+   const [productStatusFilter, setProductStatusFilter] = useState<AdminProductStatusFilter>("all");
+   const [availabilityUpdatingId, setAvailabilityUpdatingId] = useState<string | null>(null);
+   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
++  const categoryChangeDialogRef = useRef<HTMLDialogElement>(null);
++  const categoryChangeSubmittingRef = useRef(false);
++  const [categoryChangeProduct, setCategoryChangeProduct] = useState<Product | null>(null);
++  const [categoryChangeSelection, setCategoryChangeSelection] = useState("");
++  const [categoryChangeError, setCategoryChangeError] = useState<string | null>(null);
++  const [categoryChangeSaving, setCategoryChangeSaving] = useState(false);
+   const [formMode, setFormMode] = useState<"create" | "edit">("create");
+   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+   const [productForm, setProductForm] = useState<Omit<Product, "id">>({
+@@ -3169,6 +3176,13 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+   const [stockAdjustmentSubmittingId, setStockAdjustmentSubmittingId] = useState<string | null>(null);
+   const availableCategories = [...new Set([...categories.map((category) => category.name), ...getProductCategories(products)])];
+ 
++  useEffect(() => {
++    const dialog = categoryChangeDialogRef.current;
++    if (!dialog) return;
++    if (categoryChangeProduct && !dialog.open) dialog.showModal();
++    if (!categoryChangeProduct && dialog.open) dialog.close();
++  }, [categoryChangeProduct]);
++
+   useEffect(() => () => {
+     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+     objectUrlsRef.current.clear();
+@@ -3503,6 +3517,36 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+     }
+   };
+ 
++  const openCategoryChange = (product: Product, trigger: HTMLButtonElement) => {
++    const summary = trigger.closest("details")?.querySelector("summary");
++    if (summary instanceof HTMLElement) summary.focus();
++    setCategoryChangeProduct(product);
++    setCategoryChangeSelection(product.categoryId ?? "");
++    setCategoryChangeError(null);
++  };
++
++  const closeCategoryChange = () => {
++    if (categoryChangeSubmittingRef.current) return;
++    setCategoryChangeProduct(null);
++    setCategoryChangeError(null);
++  };
++
++  const saveCategoryChange = async () => {
++    if (!categoryChangeProduct || !categoryChangeSelection || categoryChangeSubmittingRef.current) return;
++    categoryChangeSubmittingRef.current = true;
++    setCategoryChangeSaving(true);
++    setCategoryChangeError(null);
++    try {
++      await changeProductCategory(categoryChangeProduct.id, categoryChangeSelection);
++      setCategoryChangeProduct(null);
++    } catch (error) {
++      setCategoryChangeError(formatAdminApiError(error, "No se pudo cambiar la categoría."));
++    } finally {
++      categoryChangeSubmittingRef.current = false;
++      setCategoryChangeSaving(false);
++    }
++  };
++
+   const closeRowActions = (event: React.MouseEvent<HTMLButtonElement>) => {
+     event.currentTarget.closest("details")?.removeAttribute("open");
+   };
+@@ -3516,6 +3560,9 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+         <button type="button" onClick={(event) => { closeRowActions(event); handleEditProduct(product); }}>
+           <Edit size={15} aria-hidden="true" /> Editar
+         </button>
++        <button type="button" onClick={(event) => { closeRowActions(event); openCategoryChange(product, event.currentTarget); }}>
++          <Tag size={15} aria-hidden="true" /> Cambiar categoría
++        </button>
+         <button type="button" disabled={availabilityUpdatingId !== null || deletingProductId !== null} aria-busy={availabilityUpdatingId === product.id} onClick={(event) => { closeRowActions(event); void handleProductAvailabilityChange(product); }}>
+           <Check size={15} aria-hidden="true" /> {availabilityUpdatingId === product.id ? "Actualizando…" : product.isActive === false ? "Activar" : "Desactivar"}
+         </button>
+@@ -4313,7 +4360,7 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+                       <option value="" disabled>
+                         {categories.length ? 'Selecciona una categoría' : 'Primero crea una categoría antes de agregar productos.'}
+                       </option>
+-                      {categories.filter((option) => option.slug === "urbano" || option.slug === "running").map((option) => (
++                      {categories.map((option) => (
+                         <option key={option.id} value={option.id}>{option.slug === "running" ? "Running / entrenamiento" : option.name}</option>
+                       ))}
+                     </select>
+@@ -4498,6 +4545,46 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+               </div>
+             </div>
+             </dialog>
++            <dialog
++              ref={categoryChangeDialogRef}
++              className="admin-product-dialog"
++              aria-labelledby="admin-category-dialog-title"
++              onCancel={(event) => { event.preventDefault(); closeCategoryChange(); }}
++            >
++              <div className="admin-product-dialog__panel">
++                <header className="admin-product-dialog__header">
++                  <div>
++                    <h2 id="admin-category-dialog-title">Cambiar categoría</h2>
++                    <p>{categoryChangeProduct?.name}</p>
++                  </div>
++                  <button type="button" className="admin-icon-button" aria-label="Cerrar cambio de categoría" onClick={closeCategoryChange} disabled={categoryChangeSaving}>
++                    <X size={18} aria-hidden="true" />
++                  </button>
++                </header>
++                <form onSubmit={(event) => { event.preventDefault(); void saveCategoryChange(); }}>
++                  <label htmlFor="admin-category-change-select">Nueva categoría</label>
++                  <select
++                    id="admin-category-change-select"
++                    value={categoryChangeSelection}
++                    onChange={(event) => setCategoryChangeSelection(event.target.value)}
++                    disabled={categoryChangeSaving || categories.length === 0}
++                  >
++                    <option value="" disabled>Selecciona una categoría</option>
++                    {categories.map((category) => (
++                      <option key={category.id} value={category.id}>{category.name}</option>
++                    ))}
++                  </select>
++                  {categoryChangeError && <p role="alert">{categoryChangeError}</p>}
++                  <button type="button" onClick={closeCategoryChange} disabled={categoryChangeSaving}>Cancelar</button>
++                  <button
++                    type="submit"
++                    disabled={categoryChangeSaving || !categoryChangeSelection || categoryChangeSelection === categoryChangeProduct?.categoryId}
++                  >
++                    {categoryChangeSaving ? "Guardando…" : "Guardar categoría"}
++                  </button>
++                </form>
++              </div>
++            </dialog>
+           </div>
+         );
+ 
+@@ -5561,6 +5648,17 @@ export default function App() {
+     try { recordAction(isActive ? 'activate_product' : 'deactivate_product', { id: productId }); } catch (error) { }
+   };
+ 
++  const changeProductCategory = async (productId: string, categoryId: string) => {
++    const updated = await adminApi.changeProductCategoryApi(productId, categoryId) as ProductRecord;
++    if (updated?.category_id !== categoryId) {
++      throw new Error('La API no confirmó el cambio de categoría.');
++    }
++    const category = categoryOptions.find((option) => option.id === categoryId);
++    setAdminProducts((current) => current.map((product) => product.id === productId
++      ? { ...product, categoryId, category: category?.name ?? product.category }
++      : product));
++  };
++
+   const adjustStock = async (productId: string, movementType: 'in' | 'out' | 'correction', quantity: number, reason: string) => {
+     const normalizedReason = reason.trim();
+     if (!normalizedReason) {
+@@ -5831,6 +5929,7 @@ export default function App() {
+           categories={categoryOptions}
+           createProduct={createProduct}
+           updateProduct={updateProduct}
++          changeProductCategory={changeProductCategory}
+           setProductActive={setProductActive}
+           adjustStock={adjustStock}
+           productRefresh={productRefresh}
+diff --git a/src/app/admin-products-source.test.ts b/src/app/admin-products-source.test.ts
+index 1fc276bd9a18a17e4c6d1c2bdcdd83288c9292a8..0791d310dd6aec7bc2176ffe0d60a56fe5f5ac81 100644
+--- a/src/app/admin-products-source.test.ts
++++ b/src/app/admin-products-source.test.ts
+@@ -63,6 +63,8 @@ describe('admin products table data source', () => {
+ 
+   it('shows category and creation date while using a no-overflow mobile card layout', () => {
+     expect(appSource).toContain("['Imagen', 'Nombre', 'Marca', 'Categoría', 'Precio', 'Stock', 'Estado', 'Creado', 'Acciones']");
++    expect(appSource).toContain('{categories.map((option) => (');
++    expect(appSource).not.toContain('categories.filter((option) => option.slug === "urbano" || option.slug === "running")');
+     expect(appSource).toContain('createdAt: record.created_at ?? undefined');
+     expect(appSource).toContain('updatedAt: record.updated_at ?? undefined');
+     expect(appSource).toContain('admin-table-scroll hidden lg:block');
+diff --git a/src/lib/admin-api.ts b/src/lib/admin-api.ts
+index 4d45cf214d1a42bf2672d4b6653272b7f515044f..0f5f44a3872de9fac7852ec4db64d3a910a3339e 100644
+--- a/src/lib/admin-api.ts
++++ b/src/lib/admin-api.ts
+@@ -211,6 +211,13 @@ export async function updateProductAvailabilityApi(productId: string, isActive:
+   return callApi(`/products/${productId}`, { method: 'PATCH', body: JSON.stringify({ is_active: isActive }) });
+ }
+ 
++export async function changeProductCategoryApi(productId: string, categoryId: string) {
++  return callApi(`/products/${productId}`, {
++    method: 'PATCH',
++    body: JSON.stringify({ category_id: categoryId }),
++  });
++}
++
+ export async function deleteProductApi(productId: string) {
+   return callApi(`/products/${productId}`, { method: 'DELETE' });
+ }
+@@ -285,4 +292,4 @@ export async function fetchAuditLogs(limit = 200) {
+   return callApi(`/audit?limit=${limit}`, { method: 'GET' });
+ }
+ 
+-export default { fetchProducts, fetchAdminDashboard, createProductApi, uploadProductImageApi, fetchSupabaseProducts, createSupabaseProductApi, updateSupabaseProductApi, deleteSupabaseProductApi, updateProductApi, updateProductAvailabilityApi, deleteProductApi, updateHomeContentApi, createInventoryMovement, adjustProductStock, fetchAuditLogs };
++export default { fetchProducts, fetchAdminDashboard, createProductApi, uploadProductImageApi, fetchSupabaseProducts, createSupabaseProductApi, updateSupabaseProductApi, deleteSupabaseProductApi, updateProductApi, updateProductAvailabilityApi, changeProductCategoryApi, deleteProductApi, updateHomeContentApi, createInventoryMovement, adjustProductStock, fetchAuditLogs };

@@ -1,0 +1,335 @@
+﻿[
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "A: synthetic Supabase-compatible bootstrap",
+        "TargetName":  "00-bootstrap.sql",
+        "ContainerPath":  "/fixtures/00-bootstrap.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null,
+        "ByteCount":  3079
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-001-0001_initial_urbansport_store.sql",
+        "ContainerPath":  "/fixtures/source-001-0001_initial_urbansport_store.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\0001_initial_urbansport_store.sql",
+        "SourceSha256":  "850C60A86F983FF6F9B3AAA7C5043CFA3FB706DC3ED747AA334B3DDAD9238D65",
+        "ByteCount":  15868
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-002-20260723000200_phase2_admin_base.sql",
+        "ContainerPath":  "/fixtures/source-002-20260723000200_phase2_admin_base.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260723000200_phase2_admin_base.sql",
+        "SourceSha256":  "C8F739CA74BB5BC0B1BB27EA11B06DCDAF8A56C82DC5BBCD1BC2CE78211943BA",
+        "ByteCount":  1585
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-003-20260723171916_20260723_phase1_public_catalog.sql",
+        "ContainerPath":  "/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260723171916_20260723_phase1_public_catalog.sql",
+        "SourceSha256":  "A4875C19AA6385341F3DE74F769846F80F2451B0F7266221FC9C37F096F8739A",
+        "ByteCount":  3107
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-004-20260724000000_phase4_align_schema.sql",
+        "ContainerPath":  "/fixtures/source-004-20260724000000_phase4_align_schema.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260724000000_phase4_align_schema.sql",
+        "SourceSha256":  "11C5062B9BAB385F59604A18FEC1D95AA4F0EADCA345B30281C91217A3C632E5",
+        "ByteCount":  4386
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-005-20260725_add_is_active_to_products.sql",
+        "ContainerPath":  "/fixtures/source-005-20260725_add_is_active_to_products.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260725_add_is_active_to_products.sql",
+        "SourceSha256":  "0DD0787B4A311A228ECFD2678798AB729D8934679705DDCC6689146AD9E98F70",
+        "ByteCount":  655
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-006-20260725000000_add_is_active_to_products.sql",
+        "ContainerPath":  "/fixtures/source-006-20260725000000_add_is_active_to_products.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260725000000_add_is_active_to_products.sql",
+        "SourceSha256":  "242D0A63F3B57D1B92C75F360A9F4ADB2C63C7E59E4E1A27D9327B012F353CF6",
+        "ByteCount":  651
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-007-20260725000100_minimal_schema_fix.sql",
+        "ContainerPath":  "/fixtures/source-007-20260725000100_minimal_schema_fix.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260725000100_minimal_schema_fix.sql",
+        "SourceSha256":  "E54A199DA3F649295923A400EBF7B73329A00892BF8A305ACBA7A782A7DDA4D4",
+        "ByteCount":  3452
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-008-20260727000000_set_admin_raw_app_meta.sql",
+        "ContainerPath":  "/fixtures/source-008-20260727000000_set_admin_raw_app_meta.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260727000000_set_admin_raw_app_meta.sql",
+        "SourceSha256":  "85784A1793E65679BDBEAF7887EECAFD2037F8802E2ABAC0F48CDF5695B42BA8",
+        "ByteCount":  276
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-009-20260727123000_add_products_storage_policies.sql",
+        "ContainerPath":  "/fixtures/source-009-20260727123000_add_products_storage_policies.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260727123000_add_products_storage_policies.sql",
+        "SourceSha256":  "B92E600AD4877DF89E1E18EAF6E8DFB5178D19438BA25F19DB8E3A7E95E38869",
+        "ByteCount":  369
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-010-20260728002000_grant_service_role_insert_products_audit_logs.sql",
+        "ContainerPath":  "/fixtures/source-010-20260728002000_grant_service_role_insert_products_audit_logs.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260728002000_grant_service_role_insert_products_audit_logs.sql",
+        "SourceSha256":  "0DE92224C5B60B2D02438741E1B42832447DF5BD0A9C1C7136FEE9E4A7FD39F9",
+        "ByteCount":  172
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-011-20260729000000_grant_service_role_product_permissions.sql",
+        "ContainerPath":  "/fixtures/source-011-20260729000000_grant_service_role_product_permissions.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20260729000000_grant_service_role_product_permissions.sql",
+        "SourceSha256":  "F65B0665E52B09182E7954C16F3D0AC8ED33D10886AFEDBEB648376E81797310",
+        "ByteCount":  358
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-012-20261002160428_secure_current_runtime_access.sql",
+        "ContainerPath":  "/fixtures/source-012-20261002160428_secure_current_runtime_access.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002160428_secure_current_runtime_access.sql",
+        "SourceSha256":  "86C501A0726C054B78DE3A3DB54D5FA3FBDBF182805FB6A8EA0BB8033EA34D3B",
+        "ByteCount":  3005
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-013-20261002170000_security_profiles_audit.sql",
+        "ContainerPath":  "/fixtures/source-013-20261002170000_security_profiles_audit.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002170000_security_profiles_audit.sql",
+        "SourceSha256":  "E98FA88F09FF42777EA2C9B5252F67B7C5262C7D6C5E152819CECB2B301ECE63",
+        "ByteCount":  2540
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-014-20261002170100_ecommerce_core.sql",
+        "ContainerPath":  "/fixtures/source-014-20261002170100_ecommerce_core.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002170100_ecommerce_core.sql",
+        "SourceSha256":  "F5F2BE3068D4FED843439B14262A1E9D30FD533C3EE84615F887B121E99A9DBB",
+        "ByteCount":  10497
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-015-20261002170200_ecommerce_rls.sql",
+        "ContainerPath":  "/fixtures/source-015-20261002170200_ecommerce_rls.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002170200_ecommerce_rls.sql",
+        "SourceSha256":  "3910494F366443242540601F91B1DB4AE46D2A62B2DE0BC48561EC2942D77FD2",
+        "ByteCount":  6312
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-016-20261002170300_profiles_role_bootstrap_hardening.sql",
+        "ContainerPath":  "/fixtures/source-016-20261002170300_profiles_role_bootstrap_hardening.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002170300_profiles_role_bootstrap_hardening.sql",
+        "SourceSha256":  "AE1C182F81ED47DBF5F15495F019BF86A7902F7F3522EF19F1AE1906D30A1C2D",
+        "ByteCount":  7312
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-017-20261002170400_unify_profile_authorization.sql",
+        "ContainerPath":  "/fixtures/source-017-20261002170400_unify_profile_authorization.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261002170400_unify_profile_authorization.sql",
+        "SourceSha256":  "9136D9134DA1E469F889F047055BEBB4078F46138ACC48418F28DE95DDCA96B2",
+        "ByteCount":  3261
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-018-20261004042242_add_products_brand_images.sql",
+        "ContainerPath":  "/fixtures/source-018-20261004042242_add_products_brand_images.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261004042242_add_products_brand_images.sql",
+        "SourceSha256":  "B9ABA8A3DCBB823C3B4D4308FA5B42773CE8233AB894EE801498F37D92930F22",
+        "ByteCount":  568
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-019-20261004142523_add_product_columns_only.sql",
+        "ContainerPath":  "/fixtures/source-019-20261004142523_add_product_columns_only.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261004142523_add_product_columns_only.sql",
+        "SourceSha256":  "EAF20EC87F99CF426A21586D282F86A5AB5CAF69DCFE3E2764F83E3463126987",
+        "ByteCount":  224
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-020-20261005135455_add_product_sizes_specifications.sql",
+        "ContainerPath":  "/fixtures/source-020-20261005135455_add_product_sizes_specifications.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261005135455_add_product_sizes_specifications.sql",
+        "SourceSha256":  "421D373026F092D98FC76EDD5A42D9582091C7FAF0DD7F6064E9651BFCE35212",
+        "ByteCount":  384
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-021-20261005152233_remove_recursive_profiles_admin_policy.sql",
+        "ContainerPath":  "/fixtures/source-021-20261005152233_remove_recursive_profiles_admin_policy.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261005152233_remove_recursive_profiles_admin_policy.sql",
+        "SourceSha256":  "9E2E09152D24D741A74D2190B1278E649F91C64F51EDFC90A13575BD24C0F6BB",
+        "ByteCount":  73
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-022-20261016015418_add_product_catalog_section.sql",
+        "ContainerPath":  "/fixtures/source-022-20261016015418_add_product_catalog_section.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261016015418_add_product_catalog_section.sql",
+        "SourceSha256":  "E7016129DA294824D2B3AE09FE18732F7FCA5293004E3384BCEDE02EACD20D7D",
+        "ByteCount":  449
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-023-20261019000000_production_pending_order_requote.sql",
+        "ContainerPath":  "/fixtures/source-023-20261019000000_production_pending_order_requote.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261019000000_production_pending_order_requote.sql",
+        "SourceSha256":  "955FFA3AD9614F4C80697A9788953029246720FD165669B4AFE4003A5F661312",
+        "ByteCount":  36990
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-024-20261021000000_production_pending_payment_enum.sql",
+        "ContainerPath":  "/fixtures/source-024-20261021000000_production_pending_payment_enum.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000000_production_pending_payment_enum.sql",
+        "SourceSha256":  "39624092D9D2C645A69B90923033981BB3E6BE2850A57A42279FAEA1C5A3858D",
+        "ByteCount":  468
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-025-20261021000100_production_pending_order_columns.sql",
+        "ContainerPath":  "/fixtures/source-025-20261021000100_production_pending_order_columns.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000100_production_pending_order_columns.sql",
+        "SourceSha256":  "81EAD4E387EA539913402002FFE181E936178F2190C6EFA78A9A9028F709C3E1",
+        "ByteCount":  1956
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-026-20261021000200_production_payment_shipping_tables.sql",
+        "ContainerPath":  "/fixtures/source-026-20261021000200_production_payment_shipping_tables.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000200_production_payment_shipping_tables.sql",
+        "SourceSha256":  "412497413B8B46C523E9A3378DDC1C34F892B28388BDB040CF5F441512723AE9",
+        "ByteCount":  14729
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-027-20261021000300_production_requote_rpcs.sql",
+        "ContainerPath":  "/fixtures/source-027-20261021000300_production_requote_rpcs.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000300_production_requote_rpcs.sql",
+        "SourceSha256":  "64D06F4EFB5D78CC8B8BDA704EE7AE10F4C6A07ED1466924A8D0F03B448A420F",
+        "ByteCount":  50596
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-028-20261021221516_production_wompi_payment_link_sessions.sql",
+        "ContainerPath":  "/fixtures/source-028-20261021221516_production_wompi_payment_link_sessions.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021221516_production_wompi_payment_link_sessions.sql",
+        "SourceSha256":  "03FB891D2562CE720F56377BF71F53C39578D13EB9C223D2EB392EBAA1E39492",
+        "ByteCount":  9360
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-029-20261022203249_make_product_shipping_metadata_optional.sql",
+        "ContainerPath":  "/fixtures/source-029-20261022203249_make_product_shipping_metadata_optional.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261022203249_make_product_shipping_metadata_optional.sql",
+        "SourceSha256":  "F31589CBAFD0D55E4B22CB38AE5376CF7CC6569930CD7F008594269E2AC3C265",
+        "ByteCount":  337
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-030-20261024000000_production_wompi_webhook_provider_session_reconciliation.sql",
+        "ContainerPath":  "/fixtures/source-030-20261024000000_production_wompi_webhook_provider_session_reconciliation.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261024000000_production_wompi_webhook_provider_session_reconciliation.sql",
+        "SourceSha256":  "42499F5B8BAD508B704FEFCB99231557CC64A0EE1D39BAB9CCF5A478986BBAE0",
+        "ByteCount":  4892
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "source-031-20261025233415_production_create_pending_order.sql",
+        "ContainerPath":  "/fixtures/source-031-20261025233415_production_create_pending_order.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261025233415_production_create_pending_order.sql",
+        "SourceSha256":  "D957377DFB9DDAB97427AF30A4A517926DB7553286557762AB4C13E8E5DC2EB2",
+        "ByteCount":  19546
+    },
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "D: apply candidate migration",
+        "TargetName":  "candidate-apply.sql",
+        "ContainerPath":  "/fixtures/candidate-apply.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null,
+        "ByteCount":  53
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "D: reviewed cancellation candidate",
+        "TargetName":  "candidate-pending-order-cancellation.sql",
+        "ContainerPath":  "/fixtures/candidate-pending-order-cancellation.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase-review\\pending-order-cancellation-manually-versioned-20261121210907\\20261121210907_pending_order_cancellation.sql",
+        "SourceSha256":  "194F2C728D6E4EDC8C4ECC76BDF8428B18FB0BD825BCC4FE6C8861DB8B796932",
+        "ByteCount":  2262
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "F: unchanged regression suite",
+        "TargetName":  "pending-order-cancellation-suite.sql",
+        "ContainerPath":  "/fixtures/pending-order-cancellation-suite.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\tests\\pending_order_cancellation.test.sql",
+        "SourceSha256":  "6193547F4B2F36E3105865DE6FDB25164A775466B6F9EB0C583700FFC72776BD",
+        "ByteCount":  18827
+    },
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "H: synthetic concurrent race fixtures",
+        "TargetName":  "race-fixtures.sql",
+        "ContainerPath":  "/fixtures/race-fixtures.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null,
+        "ByteCount":  8267
+    },
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "H: race postconditions",
+        "TargetName":  "race-assertions.sql",
+        "ContainerPath":  "/fixtures/race-assertions.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null,
+        "ByteCount":  1799
+    }
+]

@@ -1,0 +1,22 @@
+﻿{
+    "Status":  "failed",
+    "Retry":  "retry-18",
+    "Work":  "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-18",
+    "Container":  "urban-sport-store-cancel-pg-20261123-retry-18",
+    "AttachedProcessAlive":  false,
+    "AttachedProcessExitCode":  null,
+    "Steps":  [
+                  {
+                      "Name":  "001-container-name-preflight",
+                      "ExitCode":  1,
+                      "Stdout":  "001-container-name-preflight.stdout.txt",
+                      "Stderr":  "001-container-name-preflight.stderr.txt"
+                  },
+                  {
+                      "Name":  "015-failure-container-logs-tail200",
+                      "ExitCode":  1,
+                      "Stdout":  "015-failure-container-logs-tail200.stdout.txt",
+                      "Stderr":  "015-failure-container-logs-tail200.stderr.txt"
+                  }
+              ]
+}

@@ -1,0 +1,29 @@
+{
+  "Result": "FAIL",
+  "RunId": "5e2e971ef4d74ba6a1bd1a90722ad2cb",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "2403B7576469B56C7093CBE63B8F16BC0C152641870B91255ABB7A401B8A33AA",
+  "Dependencies": null,
+  "ExistingOrCreatedAuthJwtCatalog": null,
+  "Steps": [],
+  "TapSummary": null,
+  "ConcurrencyOutput": [],
+  "Failure": "Created PostgreSQL container failed ID/image/label/mount/network/no-port guards.",
+  "Resources": {
+    "ContainerName": "wompi_dbtest_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "ContainerId": "9151e6e967c062b44e6811ecbe31b609c3c25686e44f853242d09dc58b9af1ce",
+    "NetworkName": "wompi_dbtest_net_5e2e971ef4d74ba6a1bd1a90722ad2cb",
+    "NetworkId": "77d0ab3fd2766e75b5479daf99a300daa4e341daf2c317beddb72857b1703043",
+    "VolumeName": "wompi_dbtest_data_5e2e971ef4d74ba6a1bd1a90722ad2cb"
+  },
+  "StartedUtc": "2026-10-22T21:32:48.7782521Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container cleanup error: Cleanup refused: container identity, ID, label, image, network, ports, or mounts differ.",
+    "container retained because ownership could not be confirmed",
+    "fixture directory retained because the owned container was not safely removed"
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "Result": "FAIL",
+  "RunId": "1b1cb84fcaef4bdcbac62bcf161b9ebd",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "C41C71AA318AD2C08AB65EA0DF76802F85E0BF5E629153CD5FEBE8F2294229FF",
+  "Dependencies": {
+    "auth_uid": true,
+    "auth_users": true,
+    "auth_schema": true,
+    "missing_roles": [],
+    "gen_random_uuid": true,
+    "pgtap_available": true,
+    "pgtap_installed": false,
+    "auth_admin_can_use": true,
+    "pgcrypto_available": true,
+    "pgcrypto_installed": true,
+    "auth_admin_can_create": true,
+    "service_role_bypassrls": true,
+    "missing_auth_user_columns": []
+  },
+  "ExistingOrCreatedAuthJwtCatalog": {
+    "owner": "supabase_auth_admin",
+    "exists": true,
+    "source": "\r\n  SELECT COALESCE(\r\n    NULLIF(current_setting('request.jwt.claim', true), ''),\r\n    NULLIF(current_setting('request.jwt.claims', true), '')\r\n  )::jsonb\r\n",
+    "language": "sql",
+    "volatility": "s",
+    "return_type": "jsonb",
+    "anon_execute": true,
+    "security_definer": false,
+    "service_role_execute": true,
+    "authenticated_execute": true
+  },
+  "Steps": [
+    {
+      "Name": "auth-jwt-catalog",
+      "ExitCode": 0,
+      "Log": "auth-jwt-catalog.log"
+    },
+    {
+      "Name": "auth-jwt-bootstrap",
+      "ExitCode": 0,
+      "Log": "auth-jwt-bootstrap.log"
+    },
+    {
+      "Name": "auth-jwt-catalog",
+      "ExitCode": 0,
+      "Log": "auth-jwt-catalog.log"
+    },
+    {
+      "Name": "catalog-dependencies",
+      "ExitCode": 0,
+      "Log": "catalog-dependencies.log"
+    },
+    {
+      "Name": "baseline",
+      "ExitCode": 0,
+      "Log": "baseline.log"
+    },
+    {
+      "Name": "A3-20261021000200",
+      "ExitCode": 0,
+      "Log": "A3-20261021000200.log"
+    },
+    {
+      "Name": "A4-20261021000300",
+      "ExitCode": 0,
+      "Log": "A4-20261021000300.log"
+    },
+    {
+      "Name": "A5-20261021221516",
+      "ExitCode": 0,
+      "Log": "A5-20261021221516.log"
+    },
+    {
+      "Name": "A6-20261023000000",
+      "ExitCode": 0,
+      "Log": "A6-20261023000000.log"
+    },
+    {
+      "Name": "TAP",
+      "ExitCode": 0,
+      "Log": "TAP.log"
+    },
+    {
+      "Name": "concurrency",
+      "ExitCode": 1,
+      "Log": "concurrency.log"
+    }
+  ],
+  "TapSummary": {
+    "PlanCount": 1,
+    "OkCount": 19,
+    "NotOkCount": 0,
+    "SqlErrorCount": 0,
+    "ExitCode": 0,
+    "Passed": true
+  },
+  "ConcurrencyOutput": [
+    "{\"expected_db_container\":\"wompi_dbtest_1b1cb84fcaef4bdcbac62bcf161b9ebd\",\"observed_endpoints\":[{\"container_id\":\"390783d37f03c2ef4640e7123a3ec56a53da06cb1922d6f8cd69d3240792e066\",\"Name\":\"wompi_dbtest_1b1cb84fcaef4bdcbac62bcf161b9ebd\",\"EndpointID\":\"4659cc3e68850615143b4b9b47a4a30a284ade5e3694aef9ab98e01f46e00c24\",\"MacAddress\":\"76:72:be:a6:09:9f\",\"IPv4Address\":\"172.22.0.2/16\",\"IPv6Address\":\"\"}],\"observed_normalized_names\":[\"wompi_dbtest_1b1cb84fcaef4bdcbac62bcf161b9ebd\"],\"observed_container_ids\":[\"390783d37f03c2ef4640e7123a3ec56a53da06cb1922d6f8cd69d3240792e066\"],\"docker_network_inspect_raw\":\"wompi_dbtest_net_1b1cb84fcaef4bdcbac62bcf161b9ebd|bridge|true|1b1cb84fcaef4bdcbac62bcf161b9ebd|{\\\"390783d37f03c2ef4640e7123a3ec56a53da06cb1922d6f8cd69d3240792e066\\\":{\\\"Name\\\":\\\"wompi_dbtest_1b1cb84fcaef4bdcbac62bcf161b9ebd\\\",\\\"EndpointID\\\":\\\"4659cc3e68850615143b4b9b47a4a30a284ade5e3694aef9ab98e01f46e00c24\\\",\\\"MacAddress\\\":\\\"76:72:be:a6:09:9f\\\",\\\"IPv4Address\\\":\\\"172.22.0.2/16\\\",\\\"IPv6Address\\\":\\\"\\\"}}\"}",
+    "The ephemeral network must contain only the selected PostgreSQL container."
+  ],
+  "Failure": "Concurrency harness failed with exit 1.",
+  "Resources": {
+    "ContainerName": "wompi_dbtest_1b1cb84fcaef4bdcbac62bcf161b9ebd",
+    "ContainerId": "390783d37f03c2ef4640e7123a3ec56a53da06cb1922d6f8cd69d3240792e066",
+    "NetworkName": "wompi_dbtest_net_1b1cb84fcaef4bdcbac62bcf161b9ebd",
+    "NetworkId": "734776fc5f881b6f814383922a8a90d594f7055987ab7cd0b7b65174059bc60f",
+    "VolumeName": "wompi_dbtest_data_1b1cb84fcaef4bdcbac62bcf161b9ebd"
+  },
+  "StartedUtc": "2026-10-24T01:53:26.4463629Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container removed without -v",
+    "owned volume removed",
+    "owned network removed"
+  ]
+}

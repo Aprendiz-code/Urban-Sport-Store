@@ -1,0 +1,12 @@
+﻿{
+    "Type":  "System.UnauthorizedAccessException",
+    "Message":  "Acceso denegado a la ruta de acceso \u0027C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-19-evidence\\001-container-name-preflight.exit-code.txt\u0027.",
+    "ExceptionStackTrace":  "   en System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)\r\n   en System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)\r\n   en System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share)\r\n   en Microsoft.PowerShell.Commands.FileSystemProvider.ClearContent(String path)",
+    "ScriptStackTrace":  "en Invoke-Captured, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-19.ps1: línea 48\r\nen \u003cScriptBlock\u003e, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-19.ps1: línea 63",
+    "Invocation":  {
+                       "ScriptName":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-19.ps1",
+                       "Line":  "  Set-Content -LiteralPath $exit -Value $code -Encoding ascii\r\n",
+                       "LineNumber":  48,
+                       "ColumnNumber":  3
+                   }
+}

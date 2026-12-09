@@ -1,0 +1,12 @@
+﻿{
+    "Type":  "System.Management.Automation.RemoteException",
+    "Message":  "docker: \u0027docker container ls\u0027 accepts no arguments",
+    "ExceptionStackTrace":  null,
+    "ScriptStackTrace":  "en Invoke-Captured, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-14.ps1: línea 23\r\nen \u003cScriptBlock\u003e, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-14.ps1: línea 38",
+    "Invocation":  {
+                       "ScriptName":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-14.ps1",
+                       "Line":  "  \u0026 $docker @Arguments 2\u003e$stderr | Out-File -LiteralPath $stdout -Encoding utf8\r\n",
+                       "LineNumber":  23,
+                       "ColumnNumber":  3
+                   }
+}

@@ -1,0 +1,46 @@
+2026-11-23T23:26:37.289179135Z The files belonging to this database system will be owned by user "postgres".
+2026-11-23T23:26:37.289229681Z This user must also own the server process.
+2026-11-23T23:26:37.289233839Z 
+2026-11-23T23:26:37.291236116Z The database cluster will be initialized with locale "en_US.utf8".
+2026-11-23T23:26:37.291247868Z The default database encoding has accordingly been set to "UTF8".
+2026-11-23T23:26:37.291250854Z The default text search configuration will be set to "english".
+2026-11-23T23:26:37.291253990Z 
+2026-11-23T23:26:37.291256485Z Data page checksums are disabled.
+2026-11-23T23:26:37.291259310Z 
+2026-11-23T23:26:37.291364871Z fixing permissions on existing directory /var/lib/postgresql/data/pgdata ... ok
+2026-11-23T23:26:37.304121970Z creating subdirectories ... ok
+2026-11-23T23:26:37.304334626Z selecting dynamic shared memory implementation ... posix
+2026-11-23T23:26:37.335739798Z selecting default "max_connections" ... 100
+2026-11-23T23:26:37.367603694Z selecting default "shared_buffers" ... 128MB
+2026-11-23T23:26:37.521279850Z selecting default time zone ... UTC
+2026-11-23T23:26:37.523162139Z creating configuration files ... ok
+2026-11-23T23:26:37.693661628Z running bootstrap script ... ok
+2026-11-23T23:26:38.440244954Z performing post-bootstrap initialization ... ok
+2026-11-23T23:26:39.165246679Z syncing data to disk ... ok
+2026-11-23T23:26:39.165254935Z 
+2026-11-23T23:26:39.165257780Z 
+2026-11-23T23:26:39.165260265Z Success. You can now start the database server using:
+2026-11-23T23:26:39.165263270Z 
+2026-11-23T23:26:39.165265595Z     pg_ctl -D /var/lib/postgresql/data/pgdata -l logfile start
+2026-11-23T23:26:39.165267969Z 
+2026-11-23T23:26:39.228894258Z waiting for server to start....2026-11-23 23:26:39.228 UTC [43] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
+2026-11-23T23:26:39.235604980Z 2026-11-23 23:26:39.235 UTC [43] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-23T23:26:39.255778663Z 2026-11-23 23:26:39.255 UTC [46] LOG:  database system was shut down at 2026-11-23 23:26:38 UTC
+2026-11-23T23:26:39.266897469Z 2026-11-23 23:26:39.266 UTC [43] LOG:  database system is ready to accept connections
+2026-11-23T23:26:39.288923305Z  done
+2026-11-23T23:26:39.288941570Z server started
+2026-11-23T23:26:39.312678951Z 
+2026-11-23T23:26:39.312702526Z /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-23T23:26:39.312708587Z 
+2026-11-23T23:26:39.313767471Z waiting for server to shut down...2026-11-23 23:26:39.313 UTC [43] LOG:  received fast shutdown request
+2026-11-23T23:26:39.321659769Z .2026-11-23 23:26:39.321 UTC [43] LOG:  aborting any active transactions
+2026-11-23T23:26:39.324141489Z 2026-11-23 23:26:39.323 UTC [43] LOG:  background worker "logical replication launcher" (PID 49) exited with exit code 1
+2026-11-23T23:26:39.324697417Z 2026-11-23 23:26:39.324 UTC [44] LOG:  shutting down
+2026-11-23T23:26:39.330742071Z 2026-11-23 23:26:39.330 UTC [44] LOG:  checkpoint starting: shutdown immediate
+2026-11-23T23:26:39.369649883Z 2026-11-23 23:26:39.369 UTC [44] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.012 s, sync=0.006 s, total=0.045 s; sync files=2, longest=0.003 s, average=0.003 s; distance=0 kB, estimate=0 kB; lsn=0/14ED1F0, redo lsn=0/14ED1F0
+2026-11-23T23:26:39.374291870Z 2026-11-23 23:26:39.374 UTC [43] LOG:  database system is shut down
+2026-11-23T23:26:39.414059155Z  done
+2026-11-23T23:26:39.414083141Z server stopped
+2026-11-23T23:26:39.415099013Z 
+2026-11-23T23:26:39.415108862Z PostgreSQL init process complete; ready for start up.
+2026-11-23T23:26:39.415112018Z 

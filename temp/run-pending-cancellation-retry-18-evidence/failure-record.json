@@ -1,0 +1,12 @@
+﻿{
+    "Type":  "System.Management.Automation.RuntimeException",
+    "Message":  "Exact container preflight failed or found existing container: urban-sport-store-cancel-pg-20261123-retry-18",
+    "ExceptionStackTrace":  null,
+    "ScriptStackTrace":  "en \u003cScriptBlock\u003e, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-18.ps1: línea 64",
+    "Invocation":  {
+                       "ScriptName":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-18.ps1",
+                       "Line":  "  if ($pre.ExitCode -ne 0 -or (Get-Content -LiteralPath $pre.Stdout -Raw).Trim()) { throw \"Exact container preflight failed or found existing container: $container\" }\r\n",
+                       "LineNumber":  64,
+                       "ColumnNumber":  85
+                   }
+}

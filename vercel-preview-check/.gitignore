@@ -1,0 +1,79 @@
+# Node modules
+node_modules/
+api/node_modules/
+
+# Build output
+dist/
+api/dist/
+
+# Environment files
+.env
+.env.*
+.vercel-backend-prod.env
+.vercel-backend-prod-pulled.env
+api/.env
+api/.env.*
+
+# Vite cache
+.vite/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories and files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.svd
+
+# Optional npm cache
+.npm/
+
+# Coverage directory
+coverage/
+test-results/
+
+# Local postgres data
+api/pgdata/
+
+# Local Supabase CLI state
+supabase/.temp/
+supabase/.branches/
+supabase/.snapshots/
+supabase-staging/.temp/
+supabase-staging/.branches/
+supabase-staging/.snapshots/
+supabase-staging/supabase/.temp/
+supabase-staging/supabase/.branches/
+supabase-staging/supabase/.snapshots/
+!supabase/migrations/
+!supabase/migrations/*.sql
+!supabase/**/*.sql
+
+# Vercel local state
+.vercel
+.vercel.env
+.vercel.prod.env
+.vercel-production.env
+
+# Misc
+*.log
+.env*.local
+.env*
+*token*.json
+*credential*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+scripts/dev-api-runner.js

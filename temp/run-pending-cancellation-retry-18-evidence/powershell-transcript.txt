@@ -1,0 +1,948 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261123182627
+Nombre de usuario: DESKTOP-1R0R0NG\proba
+Usuario RunAs: DESKTOP-1R0R0NG\proba
+Nombre de la configuración: 
+Máquina: DESKTOP-1R0R0NG (Microsoft Windows NT 10.0.26300.0)
+Aplicación host: powershell.exe -NoProfile -NoLogo -NonInteractive -Command try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}; try { if (Microsoft.PowerShell.Utility\Get-Variable -Name PSStyle -ErrorAction Ignore) { $PSStyle.OutputRendering = 'PlainText' } } catch {}; function Clear-Host {}; $global:LASTEXITCODE = 0; $__copilotCommandFinished = $false; $__copilotSuccess = $false; try { $global:LASTEXITCODE = 0
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; if ($?) { & '.\temp\run-pending-cancellation-retry-18.ps1' }
+$__copilotSuccess = $?
+$__copilotCommandFinished = $true
+ } finally { if ($__copilotCommandFinished) { if (-not $__copilotSuccess -and $LASTEXITCODE -is [int] -and $LASTEXITCODE -ne 0) { $host.SetShouldExit($LASTEXITCODE) } elseif (-not $__copilotSuccess) { $host.SetShouldExit(1) } else { $host.SetShouldExit(0) } } }
+Id. de proceso: 35564
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[2026-11-23T23:26:27.8799781Z] retry-18 starting; exact work=C:\Users\proba\AppData\Local\Temp\urban-sport-store-cancel-work-20261123-retry-18; exact container=urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:27.9278315Z] COMMAND 001-docker-server-version | C:\Program Files\Docker\Docker\resources\bin\docker.exe info --format {{.ServerVersion}}
+[2026-11-23T23:26:27.9455278Z] COMMAND 001-docker-server-version | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:28.8488986Z] RESULT 001-docker-server-version | exit=0
+29.9.3
+[2026-11-23T23:26:28.8667812Z] Docker engine preflight | PASS | Server 29.9.3
+[2026-11-23T23:26:28.8677957Z] COMMAND 002-container-name-preflight | C:\Program Files\Docker\Docker\resources\bin\docker.exe container ls -a --format {{.Names}}
+[2026-11-23T23:26:28.8701497Z] COMMAND 002-container-name-preflight | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:28.9670814Z] RESULT 002-container-name-preflight | exit=0
+wompi-ledger-rehearsal-pg
+wompi-payment-permissions-pg
+gifted_wiles
+[2026-11-23T23:26:28.9777809Z] COMMAND 003-volume-name-preflight | C:\Program Files\Docker\Docker\resources\bin\docker.exe volume ls --format {{.Name}}
+[2026-11-23T23:26:28.9777809Z] COMMAND 003-volume-name-preflight | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:29.1050478Z] RESULT 003-volume-name-preflight | exit=0
+[2026-11-23T23:26:29.1154106Z] Exact-name preflight | PASS | Work path and named container are absent
+[2026-11-23T23:26:29.1188005Z] COMMAND 004-strict-image-repodigests | C:\Program Files\Docker\Docker\resources\bin\docker.exe image inspect --format "{{json .RepoDigests}}" postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+[2026-11-23T23:26:29.1208264Z] COMMAND 004-strict-image-repodigests | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:29.2205863Z] RESULT 004-strict-image-repodigests | exit=0
+["postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94"]
+[2026-11-23T23:26:29.2571390Z] COMMAND 005-strict-image-id | C:\Program Files\Docker\Docker\resources\bin\docker.exe image inspect --format {{.Id}} postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+[2026-11-23T23:26:29.2571390Z] COMMAND 005-strict-image-id | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:29.3512546Z] RESULT 005-strict-image-id | exit=0
+sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+[2026-11-23T23:26:29.3568394Z] Pinned image verification | PASS | Exact RepoDigest postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94; exact image ID sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+[2026-11-23T23:26:29.4231315Z] Immutable source hashes | PASS | candidate=194F2C728D6E4EDC8C4ECC76BDF8428B18FB0BD825BCC4FE6C8861DB8B796932; suite=6193547F4B2F36E3105865DE6FDB25164A775466B6F9EB0C583700FFC72776BD
+[2026-11-23T23:26:29.7779919Z] SQL manifest persisted: C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-18-evidence\sql-input-manifest.json
+[2026-11-23T23:26:29.7779919Z] COMMAND 006-create-database-volume | C:\Program Files\Docker\Docker\resources\bin\docker.exe volume create urban-sport-store-cancel-pg-20261123-retry-18-data
+[2026-11-23T23:26:29.7814907Z] COMMAND 006-create-database-volume | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:36.5484504Z] RESULT 006-create-database-volume | exit=0
+urban-sport-store-cancel-pg-20261123-retry-18-data
+[2026-11-23T23:26:36.5550099Z] COMMAND 007-create-isolated-postgres | C:\Program Files\Docker\Docker\resources\bin\docker.exe run --detach --interactive --name urban-sport-store-cancel-pg-20261123-retry-18 --network none --env PGDATA=/var/lib/postgresql/data/pgdata --env POSTGRES_HOST_AUTH_METHOD=trust --mount type=volume,source=urban-sport-store-cancel-pg-20261123-retry-18-data,target=/var/lib/postgresql/data --mount type=bind,source=C:\Users\proba\AppData\Local\Temp\urban-sport-store-cancel-work-20261123-retry-18\fixtures,target=/fixtures,readonly postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94 postgres -c listen_addresses= -c password_encryption=scram-sha-256
+[2026-11-23T23:26:36.5572385Z] COMMAND 007-create-isolated-postgres | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:37.1537498Z] RESULT 007-create-isolated-postgres | exit=0
+1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3
+[2026-11-23T23:26:37.1680934Z] COMMAND 008-readiness-log | C:\Program Files\Docker\Docker\resources\bin\docker.exe logs --timestamps --tail 200 urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:37.1701699Z] COMMAND 008-readiness-log | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:37.2922873Z] RESULT 008-readiness-log | exit=0
+2026-11-23T23:26:37.177208159Z ********************************************************************************
+2026-11-23T23:26:37.177296366Z WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+2026-11-23T23:26:37.177300474Z          anyone with access to the Postgres port to access your database without
+2026-11-23T23:26:37.177303029Z          a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+2026-11-23T23:26:37.177305263Z          documentation about "trust":
+2026-11-23T23:26:37.177308049Z          https://www.postgresql.org/docs/current/auth-trust.html
+2026-11-23T23:26:37.177310583Z          In Docker's default configuration, this is effectively any other
+2026-11-23T23:26:37.177312737Z          container on the same system.
+2026-11-23T23:26:37.177314841Z 
+2026-11-23T23:26:37.177316986Z          It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+2026-11-23T23:26:37.177319210Z          it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+2026-11-23T23:26:37.177321364Z          "docker run".
+2026-11-23T23:26:37.177324079Z ********************************************************************************
+[2026-11-23T23:26:39.3112212Z] COMMAND 009-readiness-log | C:\Program Files\Docker\Docker\resources\bin\docker.exe logs --timestamps --tail 200 urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:39.3132155Z] COMMAND 009-readiness-log | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:39.4199399Z] RESULT 009-readiness-log | exit=0
+2026-11-23T23:26:37.289179135Z The files belonging to this database system will be owned by user "postgres".
+2026-11-23T23:26:37.289229681Z This user must also own the server process.
+2026-11-23T23:26:37.289233839Z 
+2026-11-23T23:26:37.291236116Z The database cluster will be initialized with locale "en_US.utf8".
+2026-11-23T23:26:37.291247868Z The default database encoding has accordingly been set to "UTF8".
+2026-11-23T23:26:37.291250854Z The default text search configuration will be set to "english".
+2026-11-23T23:26:37.291253990Z 
+2026-11-23T23:26:37.291256485Z Data page checksums are disabled.
+2026-11-23T23:26:37.291259310Z 
+2026-11-23T23:26:37.291364871Z fixing permissions on existing directory /var/lib/postgresql/data/pgdata ... ok
+2026-11-23T23:26:37.304121970Z creating subdirectories ... ok
+2026-11-23T23:26:37.304334626Z selecting dynamic shared memory implementation ... posix
+2026-11-23T23:26:37.335739798Z selecting default "max_connections" ... 100
+2026-11-23T23:26:37.367603694Z selecting default "shared_buffers" ... 128MB
+2026-11-23T23:26:37.521279850Z selecting default time zone ... UTC
+2026-11-23T23:26:37.523162139Z creating configuration files ... ok
+2026-11-23T23:26:37.693661628Z running bootstrap script ... ok
+2026-11-23T23:26:38.440244954Z performing post-bootstrap initialization ... ok
+2026-11-23T23:26:39.165246679Z syncing data to disk ... ok
+2026-11-23T23:26:39.165254935Z 
+2026-11-23T23:26:39.165257780Z 
+2026-11-23T23:26:39.165260265Z Success. You can now start the database server using:
+2026-11-23T23:26:39.165263270Z 
+2026-11-23T23:26:39.165265595Z     pg_ctl -D /var/lib/postgresql/data/pgdata -l logfile start
+2026-11-23T23:26:39.165267969Z 
+2026-11-23T23:26:39.228894258Z waiting for server to start....2026-11-23 23:26:39.228 UTC [43] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
+2026-11-23T23:26:39.235604980Z 2026-11-23 23:26:39.235 UTC [43] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-23T23:26:39.255778663Z 2026-11-23 23:26:39.255 UTC [46] LOG:  database system was shut down at 2026-11-23 23:26:38 UTC
+2026-11-23T23:26:39.266897469Z 2026-11-23 23:26:39.266 UTC [43] LOG:  database system is ready to accept connections
+2026-11-23T23:26:39.288923305Z  done
+2026-11-23T23:26:39.288941570Z server started
+2026-11-23T23:26:39.312678951Z 
+2026-11-23T23:26:39.312702526Z /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-23T23:26:39.312708587Z 
+2026-11-23T23:26:39.313767471Z waiting for server to shut down...2026-11-23 23:26:39.313 UTC [43] LOG:  received fast shutdown request
+2026-11-23T23:26:39.321659769Z .2026-11-23 23:26:39.321 UTC [43] LOG:  aborting any active transactions
+2026-11-23T23:26:39.324141489Z 2026-11-23 23:26:39.323 UTC [43] LOG:  background worker "logical replication launcher" (PID 49) exited with exit code 1
+2026-11-23T23:26:39.324697417Z 2026-11-23 23:26:39.324 UTC [44] LOG:  shutting down
+2026-11-23T23:26:39.330742071Z 2026-11-23 23:26:39.330 UTC [44] LOG:  checkpoint starting: shutdown immediate
+2026-11-23T23:26:39.369649883Z 2026-11-23 23:26:39.369 UTC [44] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.012 s, sync=0.006 s, total=0.045 s; sync files=2, longest=0.003 s, average=0.003 s; distance=0 kB, estimate=0 kB; lsn=0/14ED1F0, redo lsn=0/14ED1F0
+2026-11-23T23:26:39.374291870Z 2026-11-23 23:26:39.374 UTC [43] LOG:  database system is shut down
+2026-11-23T23:26:37.177208159Z ********************************************************************************
+2026-11-23T23:26:37.177296366Z WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+2026-11-23T23:26:37.177300474Z          anyone with access to the Postgres port to access your database without
+2026-11-23T23:26:37.177303029Z          a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+2026-11-23T23:26:37.177305263Z          documentation about "trust":
+2026-11-23T23:26:37.177308049Z          https://www.postgresql.org/docs/current/auth-trust.html
+2026-11-23T23:26:37.177310583Z          In Docker's default configuration, this is effectively any other
+2026-11-23T23:26:37.177312737Z          container on the same system.
+2026-11-23T23:26:37.177314841Z 
+2026-11-23T23:26:37.177316986Z          It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+2026-11-23T23:26:37.177319210Z          it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+2026-11-23T23:26:37.177321364Z          "docker run".
+2026-11-23T23:26:37.177324079Z ********************************************************************************
+2026-11-23T23:26:37.935340879Z sh: locale: not found
+2026-11-23T23:26:37.935495132Z 2026-11-23 23:26:37.935 UTC [37] WARNING:  no usable system locales were found
+2026-11-23T23:26:39.165214668Z initdb: warning: enabling "trust" authentication for local connections
+2026-11-23T23:26:39.165235137Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+[2026-11-23T23:26:39.4249041Z] Container readiness | PASS | PostgreSQL ready message observed in container log within 180 seconds
+[2026-11-23T23:26:39.4313729Z] COMMAND 010-container-inspect | C:\Program Files\Docker\Docker\resources\bin\docker.exe inspect urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:39.4323770Z] COMMAND 010-container-inspect | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:39.5359034Z] RESULT 010-container-inspect | exit=0
+[
+    {
+        "Id": "1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3",
+        "Created": "2026-11-23T23:26:36.71187719Z",
+        "Path": "docker-entrypoint.sh",
+        "Args": [
+            "postgres",
+            "-c",
+            "listen_addresses=",
+            "-c",
+            "password_encryption=scram-sha-256"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 376,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-11-23T23:26:36.89342056Z",
+            "FinishedAt": "0001-01-01T00:00:00Z"
+        },
+        "Image": "sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+        "ResolvConfPath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/hostname",
+        "HostsPath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/hosts",
+        "LogPath": "",
+        "Name": "/urban-sport-store-cancel-pg-20261123-retry-18",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": null,
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "local",
+                "Config": {}
+            },
+            "NetworkMode": "none",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "Mounts": [
+                {
+                    "Type": "volume",
+                    "Source": "urban-sport-store-cancel-pg-20261123-retry-18-data",
+                    "Target": "/var/lib/postgresql/data"
+                },
+                {
+                    "Type": "bind",
+                    "Source": "/run/desktop/mnt/host/c/Users/proba/AppData/Local/Temp/urban-sport-store-cancel-work-20261123-retry-18/fixtures",
+                    "Target": "/fixtures",
+                    "ReadOnly": true
+                }
+            ],
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/run/desktop/mnt/host/c/Users/proba/AppData/Local/Temp/urban-sport-store-cancel-work-20261123-retry-18/fixtures",
+                "Destination": "/fixtures",
+                "Mode": "",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "volume",
+                "Name": "urban-sport-store-cancel-pg-20261123-retry-18-data",
+                "Source": "/var/lib/docker/volumes/urban-sport-store-cancel-pg-20261123-retry-18-data/_data",
+                "Destination": "/var/lib/postgresql/data",
+                "Driver": "local",
+                "Mode": "z",
+                "RW": true,
+                "Propagation": ""
+            }
+        ],
+        "Config": {
+            "Hostname": "1b6c7e64a726",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "ExposedPorts": {
+                "5432/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": true,
+            "StdinOnce": false,
+            "Env": [
+                "PGDATA=/var/lib/postgresql/data/pgdata",
+                "POSTGRES_HOST_AUTH_METHOD=trust",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "GOSU_VERSION=1.19",
+                "LANG=en_US.utf8",
+                "PG_MAJOR=17",
+                "PG_VERSION=17.6",
+                "PG_SHA256=e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+                "DOCKER_PG_LLVM_DEPS=llvm19-dev \t\tclang19"
+            ],
+            "Cmd": [
+                "postgres",
+                "-c",
+                "listen_addresses=",
+                "-c",
+                "password_encryption=scram-sha-256"
+            ],
+            "Image": "postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+            "Volumes": {
+                "/var/lib/postgresql/data": {}
+            },
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "docker-entrypoint.sh"
+            ],
+            "Labels": {},
+            "StopSignal": "SIGINT"
+        },
+        "NetworkSettings": {
+            "SandboxID": "9a682c94dc4d7d78a20e8daeb71b47399f72fd10232e43df53e3aec3e9e811be",
+            "SandboxKey": "/var/run/docker/netns/9a682c94dc4d",
+            "Ports": {},
+            "Networks": {
+                "none": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "e8c8b818a13135307e038fddbab0c820990b5ec1f76276a44e59cd4b3c540514",
+                    "EndpointID": "393b07c9972dac96849ff50fe0bba5584fd63d2b48dc7a00b390f0f16dffb46e",
+                    "Gateway": "",
+                    "IPAddress": "",
+                    "MacAddress": "",
+                    "IPPrefixLen": 0,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be",
+            "size": 2865,
+            "annotations": {
+                "com.docker.official-images.bashbrew.arch": "amd64",
+                "org.opencontainers.image.base.digest": "sha256:85f2b723e106c34644cd5851d7e81ee87da98ac54672b29947c052a45d31dc2f",
+                "org.opencontainers.image.base.name": "alpine:3.22",
+                "org.opencontainers.image.created": "2025-10-22T17:40:39Z",
+                "org.opencontainers.image.revision": "5ec89312491bdaa2c42377a65ec0af2ecb774480",
+                "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#5ec89312491bdaa2c42377a65ec0af2ecb774480:17/alpine3.22",
+                "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+                "org.opencontainers.image.version": "17.6-alpine3.22"
+            },
+            "platform": {
+                "architecture": "amd64",
+                "os": "linux"
+            }
+        }
+    }
+]
+[2026-11-23T23:26:39.5732789Z] Container isolation | PASS | network=none; no published ports; PGDATA fixed; fixture bind is read-only; exact image
+[2026-11-23T23:26:39.5882778Z] COMMAND 011-set-scram-password-from-lf-stdin | C:\Program Files\Docker\Docker\resources\bin\docker.exe exec -i urban-sport-store-cancel-pg-20261123-retry-18 psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+[2026-11-23T23:26:39.5895810Z] COMMAND 011-set-scram-password-from-lf-stdin | stdin UTF-8 bytes=107; SHA-256=EC033CF4476A39A3A7FA2B7130D0E1D8D48D967D1C3B3EAEC8BFBA5633FB6D3C
+[2026-11-23T23:26:39.7787192Z] RESULT 011-set-scram-password-from-lf-stdin | exit=0
+Enter new password for user "postgres": 
+Enter it again:
+[2026-11-23T23:26:39.7952942Z] COMMAND 012-verify-scram-verifier | C:\Program Files\Docker\Docker\resources\bin\docker.exe exec urban-sport-store-cancel-pg-20261123-retry-18 psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "SELECT CASE WHEN pg_catalog.current_setting('password_encryption') = 'scram-sha-256' AND (SELECT rolpassword LIKE 'SCRAM-SHA-256$%' FROM pg_catalog.pg_authid WHERE rolname = 'postgres') THEN 'SCRAM PASS' ELSE 'SCRAM FAIL' END"
+[2026-11-23T23:26:39.7962921Z] COMMAND 012-verify-scram-verifier | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:39.9622360Z] RESULT 012-verify-scram-verifier | exit=0
+SCRAM PASS
+[2026-11-23T23:26:39.9648722Z] SCRAM password | PASS | Password delivered only through LF-terminated psql stdin; SCRAM verifier confirmed
+[2026-11-23T23:26:39.9659192Z] A | bootstrap
+[2026-11-23T23:26:39.9679957Z] COMMAND 013-A-bootstrap | C:\Program Files\Docker\Docker\resources\bin\docker.exe exec -i urban-sport-store-cancel-pg-20261123-retry-18 psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+[2026-11-23T23:26:39.9689976Z] COMMAND 013-A-bootstrap | stdin UTF-8 bytes=30; SHA-256=5F7EC2C60C687B26AE3932DA6D6E9430B7E182038A9E2D0A982088505DE3B5FA
+[2026-11-23T23:26:40.2190201Z] RESULT 013-A-bootstrap | exit=0
+CREATE SCHEMA
+CREATE EXTENSION
+CREATE SCHEMA
+CREATE SCHEMA
+DO
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+GRANT
+[2026-11-23T23:26:40.2221925Z] A bootstrap | PASS | Synthetic auth/storage schemas, roles, helpers, and pgcrypto initialized
+[2026-11-23T23:26:40.2233310Z] B | apply 31 unchanged source migrations in lexical order
+[2026-11-23T23:26:40.2783201Z] COMMAND 014-B-source-migrations | C:\Program Files\Docker\Docker\resources\bin\docker.exe exec -i urban-sport-store-cancel-pg-20261123-retry-18 psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+[2026-11-23T23:26:40.2793199Z] COMMAND 014-B-source-migrations | stdin UTF-8 bytes=2241; SHA-256=8C977F4A8321ECCCCDAE7C9D3109F6CE28C09AE8FDD3862FE569B2D15ACD1B8B
+[2026-11-23T23:26:40.8624496Z] RESULT 014-B-source-migrations | exit=3
+CREATE EXTENSION
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE
+UPDATE 0
+UPDATE 0
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+BEGIN
+CREATE EXTENSION
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+DROP TRIGGER
+CREATE TRIGGER
+COMMIT
+BEGIN
+CREATE EXTENSION
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+INSERT 0 1
+COMMIT
+ALTER TABLE
+DO
+ALTER TABLE
+ALTER TABLE
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:5: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:57: NOTICE:  column "is_active" of relation "products" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:58: NOTICE:  column "is_featured" of relation "products" already exists, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:216: NOTICE:  trigger "trg_profiles_updated_at" for relation "public.profiles" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:221: NOTICE:  trigger "trg_categories_updated_at" for relation "public.categories" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:226: NOTICE:  trigger "trg_products_updated_at" for relation "public.products" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:231: NOTICE:  trigger "trg_product_variants_updated_at" for relation "public.product_variants" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:236: NOTICE:  trigger "trg_addresses_updated_at" for relation "public.addresses" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:241: NOTICE:  trigger "trg_carts_updated_at" for relation "public.carts" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:246: NOTICE:  trigger "trg_cart_items_updated_at" for relation "public.cart_items" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:251: NOTICE:  trigger "trg_orders_updated_at" for relation "public.orders" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:256: NOTICE:  trigger "trg_newsletter_updated_at" for relation "public.newsletter_subscribers" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:261: NOTICE:  trigger "trg_store_settings_updated_at" for relation "public.store_settings" does not exist, skipping
+psql:/fixtures/source-001-0001_initial_urbansport_store.sql:266: NOTICE:  trigger "on_auth_user_created" for relation "auth.users" does not exist, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:7: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:13: NOTICE:  relation "profiles" already exists, skipping
+psql:/fixtures/source-002-20260723000200_phase2_admin_base.sql:38: NOTICE:  trigger "profiles_set_updated_at" for relation "public.profiles" does not exist, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:3: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:15: NOTICE:  relation "categories" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:33: NOTICE:  relation "products" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:56: NOTICE:  relation "newsletter_subscribers" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:59: NOTICE:  relation "categories_slug_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:65: NOTICE:  relation "products_slug_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:68: NOTICE:  relation "products_sku_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:77: NOTICE:  relation "home_content_key_key" already exists, skipping
+psql:/fixtures/source-003-20260723171916_20260723_phase1_public_catalog.sql:80: NOTICE:  relation "newsletter_subscribers_email_key" already exists, skipping
+psql:/fixtures/source-004-20260724000000_phase4_align_schema.sql:13: NOTICE:  column "updated_at" of relation "newsletter_subscribers" already exists, skipping
+psql:/fixtures/source-004-20260724000000_phase4_align_schema.sql:40: ERROR:  operator does not exist: uuid ~ unknown
+LINE 4:   AND entity_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9...
+                        ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+PS>ErrorTerminación(): "Docker command failed (3): B-source-migrations"
+>> ErrorTerminación(): "Docker command failed (3): B-source-migrations"
+[2026-11-23T23:26:40.9322697Z] RUNNER FAILURE | System.Management.Automation.RuntimeException: Docker command failed (3): B-source-migrations
+[2026-11-23T23:26:40.9342766Z] en Invoke-Docker, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-18.ps1: línea 201
+en Invoke-Psql, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-18.ps1: línea 212
+en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-18.ps1: línea 764
+en <ScriptBlock>, <sin archivo>: línea 2
+
+
+PSMessageDetails      : 
+Exception             : System.Management.Automation.RuntimeException: Docker command failed (3): B-source-migrations
+TargetObject          : Docker command failed (3): B-source-migrations
+CategoryInfo          : OperationStopped: (Docker command ...urce-migrations:String) [], RuntimeException
+FullyQualifiedErrorId : Docker command failed (3): B-source-migrations
+ErrorDetails          : 
+InvocationInfo        : System.Management.Automation.InvocationInfo
+ScriptStackTrace      : en Invoke-Docker, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 201
+                        en Invoke-Psql, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 212
+                        en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                        Store\temp\run-pending-cancellation-retry-18.ps1: línea 764
+                        en <ScriptBlock>, <sin archivo>: línea 2
+PipelineIterationInfo : {}
+[2026-11-23T23:26:40.9497701Z] COMMAND 015-failure-container-logs | C:\Program Files\Docker\Docker\resources\bin\docker.exe logs --timestamps --tail 200 urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:40.9517627Z] COMMAND 015-failure-container-logs | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:41.0631137Z] RESULT 015-failure-container-logs | exit=0
+2026-11-23T23:26:37.289179135Z The files belonging to this database system will be owned by user "postgres".
+2026-11-23T23:26:37.289229681Z This user must also own the server process.
+2026-11-23T23:26:37.289233839Z 
+2026-11-23T23:26:37.291236116Z The database cluster will be initialized with locale "en_US.utf8".
+2026-11-23T23:26:37.291247868Z The default database encoding has accordingly been set to "UTF8".
+2026-11-23T23:26:37.291250854Z The default text search configuration will be set to "english".
+2026-11-23T23:26:37.291253990Z 
+2026-11-23T23:26:37.291256485Z Data page checksums are disabled.
+2026-11-23T23:26:37.291259310Z 
+2026-11-23T23:26:37.291364871Z fixing permissions on existing directory /var/lib/postgresql/data/pgdata ... ok
+2026-11-23T23:26:37.304121970Z creating subdirectories ... ok
+2026-11-23T23:26:37.304334626Z selecting dynamic shared memory implementation ... posix
+2026-11-23T23:26:37.335739798Z selecting default "max_connections" ... 100
+2026-11-23T23:26:37.367603694Z selecting default "shared_buffers" ... 128MB
+2026-11-23T23:26:37.521279850Z selecting default time zone ... UTC
+2026-11-23T23:26:37.523162139Z creating configuration files ... ok
+2026-11-23T23:26:37.693661628Z running bootstrap script ... ok
+2026-11-23T23:26:38.440244954Z performing post-bootstrap initialization ... ok
+2026-11-23T23:26:39.165246679Z syncing data to disk ... ok
+2026-11-23T23:26:39.165254935Z 
+2026-11-23T23:26:39.165257780Z 
+2026-11-23T23:26:39.165260265Z Success. You can now start the database server using:
+2026-11-23T23:26:39.165263270Z 
+2026-11-23T23:26:39.165265595Z     pg_ctl -D /var/lib/postgresql/data/pgdata -l logfile start
+2026-11-23T23:26:39.165267969Z 
+2026-11-23T23:26:39.228894258Z waiting for server to start....2026-11-23 23:26:39.228 UTC [43] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
+2026-11-23T23:26:39.235604980Z 2026-11-23 23:26:39.235 UTC [43] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-23T23:26:39.255778663Z 2026-11-23 23:26:39.255 UTC [46] LOG:  database system was shut down at 2026-11-23 23:26:38 UTC
+2026-11-23T23:26:39.266897469Z 2026-11-23 23:26:39.266 UTC [43] LOG:  database system is ready to accept connections
+2026-11-23T23:26:39.288923305Z  done
+2026-11-23T23:26:39.288941570Z server started
+2026-11-23T23:26:39.312678951Z 
+2026-11-23T23:26:39.312702526Z /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-23T23:26:39.312708587Z 
+2026-11-23T23:26:39.313767471Z waiting for server to shut down...2026-11-23 23:26:39.313 UTC [43] LOG:  received fast shutdown request
+2026-11-23T23:26:39.321659769Z .2026-11-23 23:26:39.321 UTC [43] LOG:  aborting any active transactions
+2026-11-23T23:26:39.324141489Z 2026-11-23 23:26:39.323 UTC [43] LOG:  background worker "logical replication launcher" (PID 49) exited with exit code 1
+2026-11-23T23:26:39.324697417Z 2026-11-23 23:26:39.324 UTC [44] LOG:  shutting down
+2026-11-23T23:26:39.330742071Z 2026-11-23 23:26:39.330 UTC [44] LOG:  checkpoint starting: shutdown immediate
+2026-11-23T23:26:39.369649883Z 2026-11-23 23:26:39.369 UTC [44] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.012 s, sync=0.006 s, total=0.045 s; sync files=2, longest=0.003 s, average=0.003 s; distance=0 kB, estimate=0 kB; lsn=0/14ED1F0, redo lsn=0/14ED1F0
+2026-11-23T23:26:39.374291870Z 2026-11-23 23:26:39.374 UTC [43] LOG:  database system is shut down
+2026-11-23T23:26:39.414059155Z  done
+2026-11-23T23:26:39.414083141Z server stopped
+2026-11-23T23:26:39.415099013Z 
+2026-11-23T23:26:39.415108862Z PostgreSQL init process complete; ready for start up.
+2026-11-23T23:26:39.415112018Z
+2026-11-23T23:26:37.177208159Z ********************************************************************************
+2026-11-23T23:26:37.177296366Z WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+2026-11-23T23:26:37.177300474Z          anyone with access to the Postgres port to access your database without
+2026-11-23T23:26:37.177303029Z          a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+2026-11-23T23:26:37.177305263Z          documentation about "trust":
+2026-11-23T23:26:37.177308049Z          https://www.postgresql.org/docs/current/auth-trust.html
+2026-11-23T23:26:37.177310583Z          In Docker's default configuration, this is effectively any other
+2026-11-23T23:26:37.177312737Z          container on the same system.
+2026-11-23T23:26:37.177314841Z 
+2026-11-23T23:26:37.177316986Z          It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+2026-11-23T23:26:37.177319210Z          it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+2026-11-23T23:26:37.177321364Z          "docker run".
+2026-11-23T23:26:37.177324079Z ********************************************************************************
+2026-11-23T23:26:37.935340879Z sh: locale: not found
+2026-11-23T23:26:37.935495132Z 2026-11-23 23:26:37.935 UTC [37] WARNING:  no usable system locales were found
+2026-11-23T23:26:39.165214668Z initdb: warning: enabling "trust" authentication for local connections
+2026-11-23T23:26:39.165235137Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-23T23:26:39.460541602Z 2026-11-23 23:26:39.460 UTC [1] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
+2026-11-23T23:26:39.466880886Z 2026-11-23 23:26:39.466 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-23T23:26:39.487021979Z 2026-11-23 23:26:39.486 UTC [57] LOG:  database system was shut down at 2026-11-23 23:26:39 UTC
+2026-11-23T23:26:39.498322108Z 2026-11-23 23:26:39.498 UTC [1] LOG:  database system is ready to accept connections
+2026-11-23T23:26:40.840160110Z 2026-11-23 23:26:40.839 UTC [88] ERROR:  operator does not exist: uuid ~ unknown at character 110
+2026-11-23T23:26:40.840181711Z 2026-11-23 23:26:40.839 UTC [88] HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+2026-11-23T23:26:40.840187482Z 2026-11-23 23:26:40.839 UTC [88] STATEMENT:  UPDATE public.audit_logs
+2026-11-23T23:26:40.840191940Z 	SET entity_id_uuid = entity_id::uuid
+2026-11-23T23:26:40.840195898Z 	WHERE entity_id IS NOT NULL
+2026-11-23T23:26:40.840201909Z 	  AND entity_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+[2026-11-23T23:26:41.0683772Z] COMMAND 016-failure-container-inspect | C:\Program Files\Docker\Docker\resources\bin\docker.exe inspect urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:41.0703974Z] COMMAND 016-failure-container-inspect | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:41.1711504Z] RESULT 016-failure-container-inspect | exit=0
+[
+    {
+        "Id": "1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3",
+        "Created": "2026-11-23T23:26:36.71187719Z",
+        "Path": "docker-entrypoint.sh",
+        "Args": [
+            "postgres",
+            "-c",
+            "listen_addresses=",
+            "-c",
+            "password_encryption=scram-sha-256"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 376,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-11-23T23:26:36.89342056Z",
+            "FinishedAt": "0001-01-01T00:00:00Z"
+        },
+        "Image": "sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+        "ResolvConfPath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/hostname",
+        "HostsPath": "/var/lib/docker/containers/1b6c7e64a7266f62be1dbce512e755a01fe5070832469f06e8dcb6687188abb3/hosts",
+        "LogPath": "",
+        "Name": "/urban-sport-store-cancel-pg-20261123-retry-18",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": null,
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "local",
+                "Config": {}
+            },
+            "NetworkMode": "none",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "Mounts": [
+                {
+                    "Type": "volume",
+                    "Source": "urban-sport-store-cancel-pg-20261123-retry-18-data",
+                    "Target": "/var/lib/postgresql/data"
+                },
+                {
+                    "Type": "bind",
+                    "Source": "/run/desktop/mnt/host/c/Users/proba/AppData/Local/Temp/urban-sport-store-cancel-work-20261123-retry-18/fixtures",
+                    "Target": "/fixtures",
+                    "ReadOnly": true
+                }
+            ],
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/run/desktop/mnt/host/c/Users/proba/AppData/Local/Temp/urban-sport-store-cancel-work-20261123-retry-18/fixtures",
+                "Destination": "/fixtures",
+                "Mode": "",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "volume",
+                "Name": "urban-sport-store-cancel-pg-20261123-retry-18-data",
+                "Source": "/var/lib/docker/volumes/urban-sport-store-cancel-pg-20261123-retry-18-data/_data",
+                "Destination": "/var/lib/postgresql/data",
+                "Driver": "local",
+                "Mode": "z",
+                "RW": true,
+                "Propagation": ""
+            }
+        ],
+        "Config": {
+            "Hostname": "1b6c7e64a726",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "ExposedPorts": {
+                "5432/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": true,
+            "StdinOnce": false,
+            "Env": [
+                "PGDATA=/var/lib/postgresql/data/pgdata",
+                "POSTGRES_HOST_AUTH_METHOD=trust",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "GOSU_VERSION=1.19",
+                "LANG=en_US.utf8",
+                "PG_MAJOR=17",
+                "PG_VERSION=17.6",
+                "PG_SHA256=e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+                "DOCKER_PG_LLVM_DEPS=llvm19-dev \t\tclang19"
+            ],
+            "Cmd": [
+                "postgres",
+                "-c",
+                "listen_addresses=",
+                "-c",
+                "password_encryption=scram-sha-256"
+            ],
+            "Image": "postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+            "Volumes": {
+                "/var/lib/postgresql/data": {}
+            },
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "docker-entrypoint.sh"
+            ],
+            "Labels": {},
+            "StopSignal": "SIGINT"
+        },
+        "NetworkSettings": {
+            "SandboxID": "9a682c94dc4d7d78a20e8daeb71b47399f72fd10232e43df53e3aec3e9e811be",
+            "SandboxKey": "/var/run/docker/netns/9a682c94dc4d",
+            "Ports": {},
+            "Networks": {
+                "none": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "e8c8b818a13135307e038fddbab0c820990b5ec1f76276a44e59cd4b3c540514",
+                    "EndpointID": "393b07c9972dac96849ff50fe0bba5584fd63d2b48dc7a00b390f0f16dffb46e",
+                    "Gateway": "",
+                    "IPAddress": "",
+                    "MacAddress": "",
+                    "IPPrefixLen": 0,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be",
+            "size": 2865,
+            "annotations": {
+                "com.docker.official-images.bashbrew.arch": "amd64",
+                "org.opencontainers.image.base.digest": "sha256:85f2b723e106c34644cd5851d7e81ee87da98ac54672b29947c052a45d31dc2f",
+                "org.opencontainers.image.base.name": "alpine:3.22",
+                "org.opencontainers.image.created": "2025-10-22T17:40:39Z",
+                "org.opencontainers.image.revision": "5ec89312491bdaa2c42377a65ec0af2ecb774480",
+                "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#5ec89312491bdaa2c42377a65ec0af2ecb774480:17/alpine3.22",
+                "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+                "org.opencontainers.image.version": "17.6-alpine3.22"
+            },
+            "platform": {
+                "architecture": "amd64",
+                "os": "linux"
+            }
+        }
+    }
+]
+[2026-11-23T23:26:41.1831507Z] Final evidence persisted: C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-18-evidence
+[2026-11-23T23:26:41.1851530Z] COMMAND 017-final-container-alive-check | C:\Program Files\Docker\Docker\resources\bin\docker.exe inspect --format {{.State.Running}} urban-sport-store-cancel-pg-20261123-retry-18
+[2026-11-23T23:26:41.1861537Z] COMMAND 017-final-container-alive-check | stdin UTF-8 bytes=0; SHA-256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[2026-11-23T23:26:41.3057740Z] RESULT 017-final-container-alive-check | exit=0
+true
+[2026-11-23T23:26:41.3090353Z] Container remains alive; no container stop or removal requested.
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261123182641
+**********************

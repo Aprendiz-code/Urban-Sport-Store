@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /reset-password
+Disallow: /account
+Disallow: /checkout
+
+Sitemap: https://www.urbansportstore.online/sitemap.xml

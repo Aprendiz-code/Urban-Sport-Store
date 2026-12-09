@@ -1,0 +1,29 @@
+{
+  "Result": "FAIL",
+  "RunId": "f9a7d6b8dad342bdbe491f734781380e",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "C41C71AA318AD2C08AB65EA0DF76802F85E0BF5E629153CD5FEBE8F2294229FF",
+  "Dependencies": null,
+  "ExistingOrCreatedAuthJwtCatalog": null,
+  "Steps": [],
+  "TapSummary": null,
+  "ConcurrencyOutput": [],
+  "Failure": "Docker command failed (exit 1): docker info --format {{.OSType}}",
+  "Resources": {
+    "ContainerName": "wompi_dbtest_f9a7d6b8dad342bdbe491f734781380e",
+    "ContainerId": null,
+    "NetworkName": "wompi_dbtest_net_f9a7d6b8dad342bdbe491f734781380e",
+    "NetworkId": null,
+    "VolumeName": "wompi_dbtest_data_f9a7d6b8dad342bdbe491f734781380e"
+  },
+  "StartedUtc": "2026-10-24T11:59:08.8946959Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container absent",
+    "volume absent",
+    "network absent"
+  ]
+}

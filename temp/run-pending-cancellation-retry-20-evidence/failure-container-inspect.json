@@ -1,0 +1,252 @@
+﻿[
+    {
+        "Id": "f1e7a8413394336e0525513e80d45ddd5e72a989e0c983678d4e1b410246ecfd",
+        "Created": "2026-11-24T00:12:34.072304826Z",
+        "Path": "/bin/sh",
+        "Args": [
+            "-c",
+            "mkdir -p \"$PGDATA\" /var/run/postgresql \u0026\u0026 chown -R postgres:postgres \"$PGDATA\" \u0026\u0026 chown postgres:postgres /var/run/postgresql \u0026\u0026 chmod 3777 /var/run/postgresql \u0026\u0026 printf 'RETRY20_INIT_START\\n' \u0026\u0026 exec su-exec postgres sh -c 'initdb --username=postgres --auth-local=scram-sha-256 --auth-host=scram-sha-256 --pwfile=/dev/stdin -D \"$PGDATA\" \u0026\u0026 printf \"RETRY20_INIT_COMPLETE\\n\" \u0026\u0026 exec postgres -D \"$PGDATA\" -c listen_addresses= -c password_encryption=scram-sha-256'"
+        ],
+        "State": {
+            "Status": "exited",
+            "Running": false,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 0,
+            "ExitCode": 127,
+            "Error": "",
+            "StartedAt": "2026-11-24T00:12:34.526271133Z",
+            "FinishedAt": "2026-11-24T00:12:34.728152461Z"
+        },
+        "Image": "sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+        "ResolvConfPath": "/var/lib/docker/containers/f1e7a8413394336e0525513e80d45ddd5e72a989e0c983678d4e1b410246ecfd/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/f1e7a8413394336e0525513e80d45ddd5e72a989e0c983678d4e1b410246ecfd/hostname",
+        "HostsPath": "/var/lib/docker/containers/f1e7a8413394336e0525513e80d45ddd5e72a989e0c983678d4e1b410246ecfd/hosts",
+        "LogPath": "",
+        "Name": "/urban-sport-store-cancel-pg-20261123-retry-20",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": null,
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "local",
+                "Config": {}
+            },
+            "NetworkMode": "none",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "Mounts": [
+                {
+                    "Type": "bind",
+                    "Source": "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-20\\pgdata",
+                    "Target": "/var/lib/postgresql/data"
+                },
+                {
+                    "Type": "bind",
+                    "Source": "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-20\\fixtures",
+                    "Target": "/fixtures",
+                    "ReadOnly": true
+                }
+            ],
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-20\\fixtures",
+                "Destination": "/fixtures",
+                "Mode": "",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-20\\pgdata",
+                "Destination": "/var/lib/postgresql/data",
+                "Mode": "",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "f1e7a8413394",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": true,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "5432/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": true,
+            "StdinOnce": true,
+            "Env": [
+                "PGDATA=/var/lib/postgresql/data",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "GOSU_VERSION=1.19",
+                "LANG=en_US.utf8",
+                "PG_MAJOR=17",
+                "PG_VERSION=17.6",
+                "PG_SHA256=e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+                "DOCKER_PG_LLVM_DEPS=llvm19-dev \t\tclang19"
+            ],
+            "Cmd": [
+                "-c",
+                "mkdir -p \"$PGDATA\" /var/run/postgresql \u0026\u0026 chown -R postgres:postgres \"$PGDATA\" \u0026\u0026 chown postgres:postgres /var/run/postgresql \u0026\u0026 chmod 3777 /var/run/postgresql \u0026\u0026 printf 'RETRY20_INIT_START\\n' \u0026\u0026 exec su-exec postgres sh -c 'initdb --username=postgres --auth-local=scram-sha-256 --auth-host=scram-sha-256 --pwfile=/dev/stdin -D \"$PGDATA\" \u0026\u0026 printf \"RETRY20_INIT_COMPLETE\\n\" \u0026\u0026 exec postgres -D \"$PGDATA\" -c listen_addresses= -c password_encryption=scram-sha-256'"
+            ],
+            "Image": "postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+            "Volumes": {
+                "/var/lib/postgresql/data": {}
+            },
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "/bin/sh"
+            ],
+            "Labels": {
+                "com.urban-sport.cancel-retry": "retry-20"
+            },
+            "StopSignal": "SIGINT"
+        },
+        "NetworkSettings": {
+            "SandboxID": "",
+            "SandboxKey": "",
+            "Ports": {},
+            "Networks": {
+                "none": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "e8c8b818a13135307e038fddbab0c820990b5ec1f76276a44e59cd4b3c540514",
+                    "EndpointID": "",
+                    "Gateway": "",
+                    "IPAddress": "",
+                    "MacAddress": "",
+                    "IPPrefixLen": 0,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be",
+            "size": 2865,
+            "annotations": {
+                "com.docker.official-images.bashbrew.arch": "amd64",
+                "org.opencontainers.image.base.digest": "sha256:85f2b723e106c34644cd5851d7e81ee87da98ac54672b29947c052a45d31dc2f",
+                "org.opencontainers.image.base.name": "alpine:3.22",
+                "org.opencontainers.image.created": "2025-10-22T17:40:39Z",
+                "org.opencontainers.image.revision": "5ec89312491bdaa2c42377a65ec0af2ecb774480",
+                "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#5ec89312491bdaa2c42377a65ec0af2ecb774480:17/alpine3.22",
+                "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+                "org.opencontainers.image.version": "17.6-alpine3.22"
+            },
+            "platform": {
+                "architecture": "amd64",
+                "os": "linux"
+            }
+        }
+    }
+]
+

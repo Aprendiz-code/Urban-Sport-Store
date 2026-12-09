@@ -1,0 +1,12 @@
+﻿{
+    "Type":  "System.Management.Automation.RuntimeException",
+    "Message":  "PostgreSQL container stopped before readiness (status=exited)",
+    "ScriptStackTrace":  "en Wait-ForPostgresReady, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-20.ps1: línea 328\r\nen \u003cScriptBlock\u003e, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-20.ps1: línea 771\r\nen \u003cScriptBlock\u003e, \u003csin archivo\u003e: línea 2",
+    "Invocation":  "En C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-20.ps1: 328 Carácter: 13\r\n+             throw \"PostgreSQL container stopped before readiness (sta ...\r\n+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "AtUtc":  "2026-11-24T00:12:34.9243091Z",
+    "AttachedProcess":  {
+                            "HasExited":  true,
+                            "ExitCode":  127
+                        },
+    "LatestError":  "PostgreSQL container stopped before readiness (status=exited)"
+}

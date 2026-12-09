@@ -1,0 +1,56 @@
+
+
+ExceptionType             : System.Management.Automation.PropertyNotFoundException
+ExceptionMessage          : No se encuentra la propiedad 'SourcePath' en este objeto. Compruebe que existe.
+ExceptionStack            :    en 
+                            System.Management.Automation.ExceptionHandlingOps.CheckActionPreference(FunctionContext 
+                            funcContext, Exception exception)
+                               en 
+                            System.Management.Automation.Interpreter.ActionCallInstruction`2.Run(InterpretedFrame 
+                            frame)
+                               en System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(Interpre
+                            tedFrame frame)
+                               en System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(Interpre
+                            tedFrame frame)
+                               en System.Management.Automation.Interpreter.Interpreter.Run(InterpretedFrame frame)
+                               en System.Management.Automation.Interpreter.LightLambda.RunVoid1[T0](T0 arg0)
+                               en 
+                            System.Management.Automation.ScriptBlock.InvokeWithPipeImpl(ScriptBlockClauseToInvoke 
+                            clauseToInvoke, Boolean createLocalScope, Dictionary`2 functionsToDefine, List`1 
+                            variablesToDefine, ErrorHandlingBehavior errorHandlingBehavior, Object dollarUnder, Object 
+                            input, Object scriptThis, Pipe outputPipe, InvocationInfo invocationInfo, Object[] args)
+                               en System.Management.Automation.ScriptBlock.<>c__DisplayClass57_0.<InvokeWithPipe>b__0()
+                               en System.Management.Automation.Runspaces.RunspaceBase.RunActionIfNoRunningPipelinesWith
+                            ThreadCheck(Action action)
+                               en System.Management.Automation.ScriptBlock.InvokeWithPipe(Boolean useLocalScope, 
+                            ErrorHandlingBehavior errorHandlingBehavior, Object dollarUnder, Object input, Object 
+                            scriptThis, Pipe outputPipe, InvocationInfo invocationInfo, Boolean 
+                            propagateAllExceptionsToTop, List`1 variablesToDefine, Dictionary`2 functionsToDefine, 
+                            Object[] args)
+                               en System.Management.Automation.ScriptBlock.InvokeUsingCmdlet(Cmdlet contextCmdlet, 
+                            Boolean useLocalScope, ErrorHandlingBehavior errorHandlingBehavior, Object dollarUnder, 
+                            Object input, Object scriptThis, Object[] args)
+                               en Microsoft.PowerShell.Commands.ForEachObjectCommand.ProcessRecord()
+                               en System.Management.Automation.CommandProcessor.ProcessRecord()
+ScriptStack               : en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                            Store\temp\run-pending-cancellation-retry-17.ps1: línea 1067
+                            en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                            Store\temp\run-pending-cancellation-retry-17.ps1: línea 1066
+                            en <ScriptBlock>, <sin archivo>: línea 2
+InvocationScriptName      : C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                            Store\temp\run-pending-cancellation-retry-17.ps1
+InvocationLine            : 1066
+InvocationColumn          : 41
+InvocationPositionMessage : En C:\Users\proba\OneDrive\Desktop\Urban Sport 
+                            Store\temp\run-pending-cancellation-retry-17.ps1: 1066 Carácter: 41
+                            +   $sqlManifest = @($script:inputFiles | ForEach-Object {
+                            +                                         ~~~~~~~~~~~~~~~~
+InvocationLineText        :   $sqlManifest = @($script:inputFiles | ForEach-Object {
+                            
+Error0                    : No se encuentra la propiedad 'SourcePath' en este objeto. Compruebe que existe.
+RunnerExitStatus          : 1
+LastDockerExitStatus      : 0
+CapturedAtUtc             : 2026-11-23T22:59:15.7551000Z
+
+
+

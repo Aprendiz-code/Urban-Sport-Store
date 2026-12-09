@@ -1,0 +1,30 @@
+Message: 2026-11-23T23:42:56.458203777Z /bin/sh: set: line 0: illegal option -
+Type: System.Management.Automation.RemoteException
+Original line: 77
+Original source line:   $outputLines = @(& $script:DockerPath @Arguments 2>&1)
+
+Script stack:
+en Invoke-DockerQuiet, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: línea 77
+en Get-ContainerLogs, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: línea 294
+en Wait-ForPostgresReady, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: línea 311
+en <ScriptBlock>, C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: línea 823
+en <ScriptBlock>, <sin archivo>: línea 2
+Exception:
+System.Management.Automation.RemoteException: 2026-11-23T23:42:56.458203777Z /bin/sh: set: line 0: illegal option -
+Error record:
+docker.exe : 2026-11-23T23:42:56.458203777Z /bin/sh: set: line 0: illegal option -
+En C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: 77 Carácter: 20
++   $outputLines = @(& $script:DockerPath @Arguments 2>&1)
++                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-11-23T23:4...llegal option -:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Newest $Error[0]:
+docker.exe : 2026-11-23T23:42:56.458203777Z /bin/sh: set: line 0: illegal option -
+En C:\Users\proba\OneDrive\Desktop\Urban Sport Store\temp\run-pending-cancellation-retry-19.ps1: 77 Carácter: 20
++   $outputLines = @(& $script:DockerPath @Arguments 2>&1)
++                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-11-23T23:4...llegal option -:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

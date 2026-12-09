@@ -1,0 +1,6 @@
+Container: urban-sport-store-cancel-pg-20261123-retry-19
+Work: C:\Users\proba\AppData\Local\Temp\urban-sport-store-cancel-work-20261123-retry-19
+PGDATA bind source: C:\Users\proba\AppData\Local\Temp\urban-sport-store-cancel-work-20261123-retry-19\pgdata
+Pinned image: postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+Baseline migration allowlist: 20261021000100, 20261021000200, 20261021000300, 20261021221516
+No remote services, published ports, named volumes, source edits, or image removal.

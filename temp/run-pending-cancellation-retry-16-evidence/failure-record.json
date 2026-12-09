@@ -1,0 +1,12 @@
+﻿{
+    "Type":  "System.Management.Automation.RuntimeException",
+    "Message":  "No se puede llamar a un método en una expresión con valor NULL.",
+    "ExceptionStackTrace":  "   en System.Management.Automation.ExceptionHandlingOps.CheckActionPreference(FunctionContext funcContext, Exception exception)\r\n   en System.Management.Automation.Interpreter.ActionCallInstruction`2.Run(InterpretedFrame frame)\r\n   en System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(InterpretedFrame frame)\r\n   en System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(InterpretedFrame frame)",
+    "ScriptStackTrace":  "en Invoke-Captured, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-16.ps1: línea 27\r\nen \u003cScriptBlock\u003e, C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-16.ps1: línea 54",
+    "Invocation":  {
+                       "ScriptName":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\temp\\run-pending-cancellation-retry-16.ps1",
+                       "Line":  "  foreach ($argument in $Arguments) { [void]$startInfo.ArgumentList.Add($argument) }\r\n",
+                       "LineNumber":  27,
+                       "ColumnNumber":  39
+                   }
+}

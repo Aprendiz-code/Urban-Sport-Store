@@ -1,0 +1,26 @@
+﻿[
+    {
+        "Name":  "Exact-name preflight",
+        "Status":  "PASS",
+        "Detail":  "Exact work path and exact retry-20 container name are absent",
+        "AtUtc":  "2026-11-24T00:12:33.2747617Z"
+    },
+    {
+        "Name":  "Pinned image verification",
+        "Status":  "PASS",
+        "Detail":  "Exact RepoDigest and image ID sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94",
+        "AtUtc":  "2026-11-24T00:12:33.7278219Z"
+    },
+    {
+        "Name":  "Immutable source hashes",
+        "Status":  "PASS",
+        "Detail":  "Four allowlisted migrations, candidate, and suite match pinned SHA256 values",
+        "AtUtc":  "2026-11-24T00:12:33.8579513Z"
+    },
+    {
+        "Name":  "Container creation",
+        "Status":  "PASS",
+        "Detail":  "Isolated PostgreSQL created with exact pinned image and bind mounts only",
+        "AtUtc":  "2026-11-24T00:12:34.2607383Z"
+    }
+]

@@ -1,0 +1,17 @@
+Wompi local v2 PostgreSQL bind diagnostic
+Date: 2026-10-21
+Project id: urban_sport_wompi_validation_v2
+Workdir: supabase-wompi-validation-v2
+Command: supabase db start --workdir .\supabase-wompi-validation-v2
+Start exit code: 0
+Start output (filtered): Starting database from backup...; Started local database.
+Inspect command: docker inspect --format '{{.Name}}|{{.State.Status}}|{{json .NetworkSettings.Ports}}' supabase_db_urban_sport_wompi_validation_v2
+Container: /supabase_db_urban_sport_wompi_validation_v2
+State: running
+Internal port: 5432/tcp
+HostIp: 0.0.0.0
+HostPort: 55720
+HostIp: ::
+HostPort: 55720
+Approved bind: 127.0.0.1:55720
+Result: bind mismatch; stop v2 immediately. No reset, migrations, TAP, harness, or fixtures were run.

@@ -1,0 +1,1 @@
+/bin/sh: set: line 0: illegal option -

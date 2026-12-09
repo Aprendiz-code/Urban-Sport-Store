@@ -1,0 +1,27 @@
+2026-11-23T23:26:37.177208159Z ********************************************************************************
+2026-11-23T23:26:37.177296366Z WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+2026-11-23T23:26:37.177300474Z          anyone with access to the Postgres port to access your database without
+2026-11-23T23:26:37.177303029Z          a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+2026-11-23T23:26:37.177305263Z          documentation about "trust":
+2026-11-23T23:26:37.177308049Z          https://www.postgresql.org/docs/current/auth-trust.html
+2026-11-23T23:26:37.177310583Z          In Docker's default configuration, this is effectively any other
+2026-11-23T23:26:37.177312737Z          container on the same system.
+2026-11-23T23:26:37.177314841Z 
+2026-11-23T23:26:37.177316986Z          It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+2026-11-23T23:26:37.177319210Z          it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+2026-11-23T23:26:37.177321364Z          "docker run".
+2026-11-23T23:26:37.177324079Z ********************************************************************************
+2026-11-23T23:26:37.935340879Z sh: locale: not found
+2026-11-23T23:26:37.935495132Z 2026-11-23 23:26:37.935 UTC [37] WARNING:  no usable system locales were found
+2026-11-23T23:26:39.165214668Z initdb: warning: enabling "trust" authentication for local connections
+2026-11-23T23:26:39.165235137Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-23T23:26:39.460541602Z 2026-11-23 23:26:39.460 UTC [1] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
+2026-11-23T23:26:39.466880886Z 2026-11-23 23:26:39.466 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-23T23:26:39.487021979Z 2026-11-23 23:26:39.486 UTC [57] LOG:  database system was shut down at 2026-11-23 23:26:39 UTC
+2026-11-23T23:26:39.498322108Z 2026-11-23 23:26:39.498 UTC [1] LOG:  database system is ready to accept connections
+2026-11-23T23:26:40.840160110Z 2026-11-23 23:26:40.839 UTC [88] ERROR:  operator does not exist: uuid ~ unknown at character 110
+2026-11-23T23:26:40.840181711Z 2026-11-23 23:26:40.839 UTC [88] HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+2026-11-23T23:26:40.840187482Z 2026-11-23 23:26:40.839 UTC [88] STATEMENT:  UPDATE public.audit_logs
+2026-11-23T23:26:40.840191940Z 	SET entity_id_uuid = entity_id::uuid
+2026-11-23T23:26:40.840195898Z 	WHERE entity_id IS NOT NULL
+2026-11-23T23:26:40.840201909Z 	  AND entity_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';

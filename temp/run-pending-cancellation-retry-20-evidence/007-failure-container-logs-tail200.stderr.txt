@@ -1,0 +1,2 @@
+﻿2026-11-24T00:12:34.724343617Z /bin/sh: exec: line 0: su-exec: not found
+

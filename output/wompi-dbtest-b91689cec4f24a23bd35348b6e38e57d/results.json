@@ -1,0 +1,178 @@
+{
+  "Result": "PASS",
+  "RunId": "b91689cec4f24a23bd35348b6e38e57d",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "C41C71AA318AD2C08AB65EA0DF76802F85E0BF5E629153CD5FEBE8F2294229FF",
+  "PendingOrderMigration": {
+    "Path": "supabase/migrations/20261025233415_production_create_pending_order.sql",
+    "ExpectedSha256": "D957377DFB9DDAB97427AF30A4A517926DB7553286557762AB4C13E8E5DC2EB2",
+    "Sha256Before": "D957377DFB9DDAB97427AF30A4A517926DB7553286557762AB4C13E8E5DC2EB2",
+    "Sha256Staged": "D957377DFB9DDAB97427AF30A4A517926DB7553286557762AB4C13E8E5DC2EB2",
+    "Sha256After": "D957377DFB9DDAB97427AF30A4A517926DB7553286557762AB4C13E8E5DC2EB2",
+    "LocalFunctionBodyMd5": "faf6dd69647211a24e4551d074abab9b",
+    "ExpectedFunctionBodyMd5": "faf6dd69647211a24e4551d074abab9b",
+    "InstalledFunctionBodyMd5": "faf6dd69647211a24e4551d074abab9b",
+    "FunctionBodyMatches": true
+  },
+  "Dependencies": {
+    "auth_uid": true,
+    "auth_users": true,
+    "auth_schema": true,
+    "missing_roles": [],
+    "gen_random_uuid": true,
+    "pgtap_available": true,
+    "pgtap_installed": false,
+    "auth_admin_can_use": true,
+    "pgcrypto_available": true,
+    "pgcrypto_installed": true,
+    "auth_admin_can_create": true,
+    "service_role_bypassrls": true,
+    "missing_auth_user_columns": []
+  },
+  "ExistingOrCreatedAuthJwtCatalog": {
+    "owner": "supabase_auth_admin",
+    "exists": true,
+    "source": "\r\n  SELECT COALESCE(\r\n    NULLIF(current_setting('request.jwt.claim', true), ''),\r\n    NULLIF(current_setting('request.jwt.claims', true), '')\r\n  )::jsonb\r\n",
+    "language": "sql",
+    "volatility": "s",
+    "return_type": "jsonb",
+    "anon_execute": true,
+    "security_definer": false,
+    "service_role_execute": true,
+    "authenticated_execute": true
+  },
+  "Steps": [
+    {
+      "Name": "auth-jwt-catalog",
+      "ExitCode": 0,
+      "Log": "auth-jwt-catalog.log"
+    },
+    {
+      "Name": "auth-jwt-bootstrap",
+      "ExitCode": 0,
+      "Log": "auth-jwt-bootstrap.log"
+    },
+    {
+      "Name": "auth-jwt-catalog",
+      "ExitCode": 0,
+      "Log": "auth-jwt-catalog.log"
+    },
+    {
+      "Name": "catalog-dependencies",
+      "ExitCode": 0,
+      "Log": "catalog-dependencies.log"
+    },
+    {
+      "Name": "ephemeral-pgcrypto-bootstrap",
+      "ExitCode": 0,
+      "Log": "ephemeral-pgcrypto-bootstrap.log"
+    },
+    {
+      "Name": "baseline",
+      "ExitCode": 0,
+      "Log": "baseline.log"
+    },
+    {
+      "Name": "production-products-main-image-compatibility",
+      "ExitCode": 0,
+      "Log": "production-products-main-image-compatibility.log"
+    },
+    {
+      "Name": "A3-20261021000200",
+      "ExitCode": 0,
+      "Log": "A3-20261021000200.log"
+    },
+    {
+      "Name": "A4-20261021000300",
+      "ExitCode": 0,
+      "Log": "A4-20261021000300.log"
+    },
+    {
+      "Name": "A5-20261021221516",
+      "ExitCode": 0,
+      "Log": "A5-20261021221516.log"
+    },
+    {
+      "Name": "A6-20261023000000",
+      "ExitCode": 0,
+      "Log": "A6-20261023000000.log"
+    },
+    {
+      "Name": "create-pending-order-20261025233415",
+      "ExitCode": 0,
+      "Log": "create-pending-order-20261025233415.log"
+    },
+    {
+      "Name": "create-pending-order-installed-body-md5",
+      "ExitCode": 0,
+      "Log": "create-pending-order-installed-body-md5.log"
+    },
+    {
+      "Name": "TAP",
+      "ExitCode": 0,
+      "Log": "TAP.log"
+    },
+    {
+      "Name": "create-pending-order-tests",
+      "ExitCode": 0,
+      "Log": "create-pending-order-tests.log"
+    },
+    {
+      "Name": "concurrency",
+      "ExitCode": 0,
+      "Log": "concurrency.log"
+    },
+    {
+      "Name": "create-pending-order-concurrency",
+      "ExitCode": 0,
+      "Log": "create-pending-order-concurrency.log"
+    }
+  ],
+  "TapSummary": {
+    "PlanCount": 1,
+    "OkCount": 19,
+    "NotOkCount": 0,
+    "SqlErrorCount": 0,
+    "ExitCode": 0,
+    "Passed": true
+  },
+  "ConcurrencyOutput": [
+    "{\"label\":\"FIXTURE_SETUP\",\"sql\":\"BEGIN;\\nINSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES ('1c72c79d-b18a-40e6-9c06-aa6e236c3e54','authenticated','authenticated','wompi-concurrency-1c72c79d-b18a-40e6-9c06-aa6e236c3e54@example.invalid','',pg_catalog.clock_timestamp(),'{}'::jsonb,'{}'::jsonb,pg_catalog.clock_timestamp(),pg_catalog.clock_timestamp());\\nINSERT INTO public.profiles (id,role,is_active) VALUES ('1c72c79d-b18a-40e6-9c06-aa6e236c3e54','CUSTOMER',true);\\nINSERT INTO public.categories (id,name,slug,is_active) VALUES ('a8fdf341-9ecb-4c20-ad32-1e9497d1c9ab','Wompi concurrency test','wompi-concurrency-a8fdf341-9ecb-4c20-ad32-1e9497d1c9ab',true);\\nINSERT INTO public.products (id,category_id,slug,name,brand,price,sku,stock,is_active,shipping_weight_grams,shipping_length_cm,shipping_width_cm,shipping_height_cm,shipping_declared_value_cop,shipping_units_per_guide) VALUES ('e2d6c4a0-c4e0-467a-86de-8ebfec820d64','a8fdf341-9ecb-4c20-ad32-1e9497d1c9ab','wompi-concurrency-e2d6c4a0-c4e0-467a-86de-8ebfec820d64','Synthetic concurrency product','Test',1000,'WC-e2d6c4a0-c4e0-467a-86de-8ebfec820d64',20,true,1400,34,23,13,1000,1);\\nINSERT INTO public.shipping_rates (id,carrier,origin_code,origin_city,origin_department,destination_code,destination_city,destination_department,route_category,min_billable_weight_grams,max_billable_weight_grams,base_rate_cop,handling_type,handling_value,handling_basis,handling_rounding,estimated_delivery_business_days,valid_from,valid_until) VALUES ('594c8ef9-f7f1-4dd4-898e-cd479885e86d','coordinadora','11001000','Bogota','Bogota D.C.','11001000','Bogota','Bogota D.C.','Local',1,100000,1,'fixed',0,'per_guide','exact',1,CURRENT_DATE,CURRENT_DATE+30);\\nINSERT INTO public.orders (id,order_number,user_id,email,customer_name,phone,status,expires_at,currency,subtotal,discount_amount,shipping_amount,total,payment_provider,shipping_address,idempotency_key,request_hash) VALUES ('6bff0e74-e9c3-410d-8eed-849627864c0e','WOMPI-CONCURRENCY-6bff0e74-e9c3-410d-8eed-849627864c0e','1c72c79d-b18a-40e6-9c06-aa6e236c3e54','synthetic@example.invalid','Test Customer','3000000000','pending_payment',pg_catalog.clock_timestamp()+interval '24 hours','COP',1000,0,0,1000,'local','{}'::jsonb,pg_catalog.gen_random_uuid(),pg_catalog.repeat('a',64));\\nINSERT INTO public.shipping_quotes (id,user_id,carrier,currency,amount_cop,covered,estimated_delivery_business_days,billable_weight_grams,package_count,origin_code,destination_code,address_snapshot,items_snapshot,products_snapshot,subtotal_cop,rate_id,rate_snapshot,quote_snapshot,expires_at) VALUES ('72f2b601-66de-4544-8322-511cafa4a077','1c72c79d-b18a-40e6-9c06-aa6e236c3e54','coordinadora','COP',1,true,1,1400,1,'11001000','11001000','{}'::jsonb,'[]'::jsonb,'[]'::jsonb,1000,'594c8ef9-f7f1-4dd4-898e-cd479885e86d','{}'::jsonb,'{}'::jsonb,pg_catalog.clock_timestamp()+interval '1 hour');\\nUPDATE public.orders SET shipping_quote_id='72f2b601-66de-4544-8322-511cafa4a077',shipping_provider='coordinadora' WHERE id='6bff0e74-e9c3-410d-8eed-849627864c0e';\\nUPDATE public.shipping_quotes SET status='consumed',consumed_order_id='6bff0e74-e9c3-410d-8eed-849627864c0e',consumed_at=pg_catalog.clock_timestamp() WHERE id='72f2b601-66de-4544-8322-511cafa4a077';\\nINSERT INTO public.order_items (order_id,product_id,product_name,sku,quantity,unit_price,total_price) VALUES ('6bff0e74-e9c3-410d-8eed-849627864c0e','e2d6c4a0-c4e0-467a-86de-8ebfec820d64','Synthetic concurrency product','WC-ITEM',1,1000,1000);\\nINSERT INTO public.inventory_reservations (order_id,product_id,quantity,status,expires_at) VALUES ('6bff0e74-e9c3-410d-8eed-849627864c0e','e2d6c4a0-c4e0-467a-86de-8ebfec820d64',1,'active',pg_catalog.clock_timestamp()+interval '20 minutes');\\nINSERT INTO public.payments (id,order_id,payment_provider,status,amount,currency) VALUES ('8c75340a-dfe5-4a76-8790-7c653bc799b6','6bff0e74-e9c3-410d-8eed-849627864c0e','local','pending',1000,'COP');\\nINSERT INTO public.payment_attempts (id,order_id,payment_id,reference,attempt_number,status,expected_amount,currency,session_state,session_claim_token,session_claim_expires_at) VALUES ('858168ca-ef86-446a-8dec-b81cef862606','6bff0e74-e9c3-410d-8eed-849627864c0e','8c75340a-dfe5-4a76-8790-7c653bc799b6','concurrency-1bf84aba-5631-4a57-acc5-5a97e77c4021',1,'created',1000,'COP','creating','1df2984f-c314-4865-90f8-e966ac184361',pg_catalog.clock_timestamp()+interval '2 minutes');\\nINSERT INTO public.orders (id,order_number,user_id,email,customer_name,phone,status,expires_at,currency,subtotal,discount_amount,shipping_amount,total,payment_provider,shipping_address,idempotency_key,request_hash) VALUES ('6977382a-d485-40df-be6d-33a7eab37f5f','WOMPI-CONCURRENCY-6977382a-d485-40df-be6d-33a7eab37f5f','1c72c79d-b18a-40e6-9c06-aa6e236c3e54','synthetic@example.invalid','Test Customer','3000000000','pending_payment',pg_catalog.clock_timestamp()+interval '24 hours','COP',1000,0,0,1000,'local','{}'::jsonb,pg_catalog.gen_random_uuid(),pg_catalog.repeat('a',64));\\nINSERT INTO public.shipping_quotes (id,user_id,carrier,currency,amount_cop,covered,estimated_delivery_business_days,billable_weight_grams,package_count,origin_code,destination_code,address_snapshot,items_snapshot,products_snapshot,subtotal_cop,rate_id,rate_snapshot,quote_snapshot,expires_at) VALUES ('18c229f1-964c-460b-acdf-aed8fb9d4b06','1c72c79d-b18a-40e6-9c06-aa6e236c3e54','coordinadora','COP',1,true,1,1400,1,'11001000','11001000','{}'::jsonb,'[]'::jsonb,'[]'::jsonb,1000,'594c8ef9-f7f1-4dd4-898e-cd479885e86d','{}'::jsonb,'{}'::jsonb,pg_catalog.clock_timestamp()+interval '1 hour');\\nUPDATE public.orders SET shipping_quote_id='18c229f1-964c-460b-acdf-aed8fb9d4b06',shipping_provider='coordinadora' WHERE id='6977382a-d485-40df-be6d-33a7eab37f5f';\\nUPDATE public.shipping_quotes SET status='consumed',consumed_order_id='6977382a-d485-40df-be6d-33a7eab37f5f',consumed_at=pg_catalog.clock_timestamp() WHERE id='18c229f1-964c-460b-acdf-aed8fb9d4b06';\\nINSERT INTO public.order_items (order_id,product_id,product_name,sku,quantity,unit_price,total_price) VALUES ('6977382a-d485-40df-be6d-33a7eab37f5f','e2d6c4a0-c4e0-467a-86de-8ebfec820d64','Synthetic concurrency product','WC-ITEM',1,1000,1000);\\nINSERT INTO public.inventory_reservations (order_id,product_id,quantity,status,expires_at) VALUES ('6977382a-d485-40df-be6d-33a7eab37f5f','e2d6c4a0-c4e0-467a-86de-8ebfec820d64',1,'active',pg_catalog.clock_timestamp()+interval '20 minutes');\\nINSERT INTO public.payments (id,order_id,payment_provider,status,amount,currency) VALUES ('42f4e120-0625-47d1-813e-d7e6674c66dd','6977382a-d485-40df-be6d-33a7eab37f5f','local','pending',1000,'COP');\\nINSERT INTO public.payment_attempts (id,order_id,payment_id,reference,attempt_number,status,expected_amount,currency,session_state,session_claim_token,session_claim_expires_at) VALUES ('ca232922-c98e-4f8a-86e7-9f289698b028','6977382a-d485-40df-be6d-33a7eab37f5f','42f4e120-0625-47d1-813e-d7e6674c66dd','concurrency-204d4d91-be27-4636-906b-cc5eb7ac6caf',1,'created',1000,'COP','creating','3df35019-498a-41f9-9ab9-f550b56e404e',pg_catalog.clock_timestamp()+interval '2 minutes');\\nCOMMIT;\",\"stdout\":\"\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "{\"label\":\"FIXTURE_ATTEMPTS\",\"sql\":\"SELECT json_build_object(\\n      'inserted_count', (SELECT count(*) FROM public.payment_attempts WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028')),\\n      'inserted_ids', (SELECT json_agg(id) FROM public.payment_attempts WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028')),\\n      'inserted_states', (SELECT json_agg(session_state) FROM public.payment_attempts WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028'))\\n    )::text;\",\"stdout\":\"{\\\"inserted_count\\\" : 2, \\\"inserted_ids\\\" : [\\\"858168ca-ef86-446a-8dec-b81cef862606\\\", \\\"ca232922-c98e-4f8a-86e7-9f289698b028\\\"], \\\"inserted_states\\\" : [\\\"creating\\\", \\\"creating\\\"]}\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "{\"barrier_creation\":{\"expected_schema\":\"wompi_test_9552de79a0\",\"expected_table\":\"wompi_test_9552de79a0.concurrency_barrier\",\"sql\":\"CREATE SCHEMA wompi_test_9552de79a0; CREATE TABLE wompi_test_9552de79a0.concurrency_barrier (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), arrived integer NOT NULL DEFAULT 0, released boolean NOT NULL DEFAULT false, aborted boolean NOT NULL DEFAULT false); INSERT INTO wompi_test_9552de79a0.concurrency_barrier (singleton) VALUES (true);\",\"stdout\":\"\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}}",
+    "{\"label\":\"BARRIER_VERIFICATION\",\"sql\":\"SELECT json_build_object('expected_schema', 'wompi_test_9552de79a0', 'expected_table', 'wompi_test_9552de79a0.concurrency_barrier', 'qualified_relation', pg_catalog.to_regclass('wompi_test_9552de79a0.concurrency_barrier')::text, 'current_database', current_database(), 'current_user', current_user, 'barrier_row_count', CASE WHEN pg_catalog.to_regclass('wompi_test_9552de79a0.concurrency_barrier') IS NOT NULL THEN (SELECT count(*) FROM wompi_test_9552de79a0.concurrency_barrier) ELSE -1 END)::text;\",\"stdout\":\"{\\\"expected_schema\\\" : \\\"wompi_test_9552de79a0\\\", \\\"expected_table\\\" : \\\"wompi_test_9552de79a0.concurrency_barrier\\\", \\\"qualified_relation\\\" : \\\"wompi_test_9552de79a0.concurrency_barrier\\\", \\\"current_database\\\" : \\\"postgres\\\", \\\"current_user\\\" : \\\"postgres\\\", \\\"barrier_row_count\\\" : 1}\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "{\"label\":\"BARRIER_ARRIVALS_1\",\"sql\":\"SELECT arrived::text FROM wompi_test_9552de79a0.concurrency_barrier WHERE singleton;\",\"stdout\":\"2\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "Concurrency barrier: both distinct PostgreSQL sessions incremented the shared arrival row.",
+    "{\"label\":\"BARRIER_RELEASE\",\"sql\":\"UPDATE wompi_test_9552de79a0.concurrency_barrier SET released = true WHERE singleton;\",\"stdout\":\"\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "{\"label\":\"PG_STAT_ACTIVITY_SNAPSHOT\",\"sql\":\"SELECT application_name, state, wait_event_type, wait_event, left(query, 160) AS query FROM pg_stat_activity WHERE application_name IN ('wompi_9552de79a0_a','wompi_9552de79a0_b') ORDER BY application_name;\",\"stdout\":\"wompi_9552de79a0_a|active|Timeout|PgSleep|SELECT pg_catalog.pg_sleep(0.5);\\nwompi_9552de79a0_b|active|Timeout|PgSleep|SELECT pg_catalog.pg_sleep(0.5);\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "Concurrency overlap: both distinct sessions were active in the work window.",
+    "Concurrency contention: one RPC session was observed waiting on transactionid for the shared unique provider session.",
+    "{\"label\":\"Concurrent session A\",\"sql\":\"SET application_name = 'wompi_9552de79a0_a'; SELECT json_build_object('session', 'A', 'current_database', current_database(), 'current_user', current_user, 'barrier_relation', pg_catalog.to_regclass('wompi_test_9552de79a0.concurrency_barrier')::text, 'search_path', current_setting('search_path'), 'effective_search_path', pg_catalog.current_schemas(true))::text; UPDATE wompi_test_9552de79a0.concurrency_barrier SET arrived = arrived + 1 WHERE singleton; DO $barrier$ DECLARE v_deadline timestamptz := pg_catalog.clock_timestamp() + interval '15 seconds'; BEGIN LOOP EXIT WHEN (SELECT released FROM wompi_test_9552de79a0.concurrency_barrier WHERE singleton); IF pg_catalog.clock_timestamp() >= v_deadline THEN RAISE EXCEPTION 'concurrency barrier timed out'; END IF; PERFORM pg_catalog.pg_sleep(0.01); END LOOP; IF (SELECT aborted FROM wompi_test_9552de79a0.concurrency_barrier WHERE singleton) THEN RAISE EXCEPTION 'concurrency barrier aborted'; END IF; END $barrier$; BEGIN;\\nSELECT pg_catalog.set_config('request.jwt.claims','{\\\"role\\\":\\\"service_role\\\"}',true);\\nSELECT pg_catalog.pg_sleep(0.5);\\nDO $rpc$\\nDECLARE\\n  v_result jsonb;\\nBEGIN\\n  RAISE NOTICE '%', (\\n    SELECT json_build_object(\\n      'session', 'A',\\n      'queried_attempt_id', '858168ca-ef86-446a-8dec-b81cef862606'::text,\\n      'attempt_found', (SELECT count(*) FROM public.payment_attempts WHERE id = '858168ca-ef86-446a-8dec-b81cef862606'::uuid),\\n      'session_state', (SELECT session_state FROM public.payment_attempts WHERE id = '858168ca-ef86-446a-8dec-b81cef862606'::uuid),\\n      'token_matches', (SELECT session_claim_token = '1df2984f-c314-4865-90f8-e966ac184361'::uuid FROM public.payment_attempts WHERE id = '858168ca-ef86-446a-8dec-b81cef862606'::uuid),\\n      'expires_at', (SELECT session_claim_expires_at FROM public.payment_attempts WHERE id = '858168ca-ef86-446a-8dec-b81cef862606'::uuid),\\n      'db_now', pg_catalog.clock_timestamp()\\n    )::text\\n  );\\n  v_result := public.complete_payment_session_with_provider_session(\\n    '858168ca-ef86-446a-8dec-b81cef862606'::uuid,\\n    '1df2984f-c314-4865-90f8-e966ac184361'::uuid,\\n    'ready',NULL,\\n    'https://checkout.wompi.co/l/concurrent-link-6327fb5753544425acb63302147c11ec',\\n    '2026-10-26T14:27:50.356Z'::timestamptz,\\n    'concurrent-link-6327fb5753544425acb63302147c11ec','payment_link',\\n    '2026-10-26T14:27:50.356Z'::timestamptz\\n  );\\n  PERFORM pg_catalog.set_config(\\n    'wompi.rpc_result',\\n    COALESCE(v_result ->> 'status','') || '|' || COALESCE(v_result ->> 'reason',''),\\n    true\\n  );\\nEXCEPTION WHEN OTHERS THEN\\n  PERFORM pg_catalog.set_config('wompi.rpc_error', SQLERRM, true);\\n  PERFORM pg_catalog.set_config('wompi.rpc_result', 'conflict|rpc_error', true);\\nEND;\\n$rpc$;\\nSELECT 'RPC_ERROR|' || pg_catalog.current_setting('wompi.rpc_error', true)\\nWHERE NULLIF(pg_catalog.current_setting('wompi.rpc_error', true), '') IS NOT NULL;\\nSELECT pg_catalog.current_setting('wompi.rpc_result', true);\\nSELECT pg_catalog.pg_sleep(1.0);\\nCOMMIT;\\nSELECT 'session_done|A';\",\"stdout\":\"{\\\"session\\\" : \\\"A\\\", \\\"current_database\\\" : \\\"postgres\\\", \\\"current_user\\\" : \\\"postgres\\\", \\\"barrier_relation\\\" : \\\"wompi_test_9552de79a0.concurrency_barrier\\\", \\\"search_path\\\" : \\\"\\\\\\\"\\\\\\\\$user\\\\\\\", public, extensions\\\", \\\"effective_search_path\\\" : [\\\"pg_catalog\\\",\\\"public\\\",\\\"extensions\\\"]}\\n{\\\"role\\\":\\\"service_role\\\"}\\n\\nready|\\n\\nsession_done|A\\n\",\"stderr\":\"NOTICE:  {\\\"session\\\" : \\\"A\\\", \\\"queried_attempt_id\\\" : \\\"858168ca-ef86-446a-8dec-b81cef862606\\\", \\\"attempt_found\\\" : 1, \\\"session_state\\\" : \\\"creating\\\", \\\"token_matches\\\" : true, \\\"expires_at\\\" : \\\"2026-10-26T14:19:50.788051+00:00\\\", \\\"db_now\\\" : \\\"2026-10-26T14:17:52.755754+00:00\\\"}\\n\",\"exit_code\":0,\"error\":null}",
+    "SESSION_A_DIAGNOSTIC={\"session\" : \"A\", \"current_database\" : \"postgres\", \"current_user\" : \"postgres\", \"barrier_relation\" : \"wompi_test_9552de79a0.concurrency_barrier\", \"search_path\" : \"\\\"\\\\$user\\\", public, extensions\", \"effective_search_path\" : [\"pg_catalog\",\"public\",\"extensions\"]}",
+    "{\"label\":\"Concurrent session B\",\"sql\":\"SET application_name = 'wompi_9552de79a0_b'; SELECT json_build_object('session', 'B', 'current_database', current_database(), 'current_user', current_user, 'barrier_relation', pg_catalog.to_regclass('wompi_test_9552de79a0.concurrency_barrier')::text, 'search_path', current_setting('search_path'), 'effective_search_path', pg_catalog.current_schemas(true))::text; UPDATE wompi_test_9552de79a0.concurrency_barrier SET arrived = arrived + 1 WHERE singleton; DO $barrier$ DECLARE v_deadline timestamptz := pg_catalog.clock_timestamp() + interval '15 seconds'; BEGIN LOOP EXIT WHEN (SELECT released FROM wompi_test_9552de79a0.concurrency_barrier WHERE singleton); IF pg_catalog.clock_timestamp() >= v_deadline THEN RAISE EXCEPTION 'concurrency barrier timed out'; END IF; PERFORM pg_catalog.pg_sleep(0.01); END LOOP; IF (SELECT aborted FROM wompi_test_9552de79a0.concurrency_barrier WHERE singleton) THEN RAISE EXCEPTION 'concurrency barrier aborted'; END IF; END $barrier$; BEGIN;\\nSELECT pg_catalog.set_config('request.jwt.claims','{\\\"role\\\":\\\"service_role\\\"}',true);\\nSELECT pg_catalog.pg_sleep(0.5);\\nDO $rpc$\\nDECLARE\\n  v_result jsonb;\\nBEGIN\\n  RAISE NOTICE '%', (\\n    SELECT json_build_object(\\n      'session', 'B',\\n      'queried_attempt_id', 'ca232922-c98e-4f8a-86e7-9f289698b028'::text,\\n      'attempt_found', (SELECT count(*) FROM public.payment_attempts WHERE id = 'ca232922-c98e-4f8a-86e7-9f289698b028'::uuid),\\n      'session_state', (SELECT session_state FROM public.payment_attempts WHERE id = 'ca232922-c98e-4f8a-86e7-9f289698b028'::uuid),\\n      'token_matches', (SELECT session_claim_token = '3df35019-498a-41f9-9ab9-f550b56e404e'::uuid FROM public.payment_attempts WHERE id = 'ca232922-c98e-4f8a-86e7-9f289698b028'::uuid),\\n      'expires_at', (SELECT session_claim_expires_at FROM public.payment_attempts WHERE id = 'ca232922-c98e-4f8a-86e7-9f289698b028'::uuid),\\n      'db_now', pg_catalog.clock_timestamp()\\n    )::text\\n  );\\n  v_result := public.complete_payment_session_with_provider_session(\\n    'ca232922-c98e-4f8a-86e7-9f289698b028'::uuid,\\n    '3df35019-498a-41f9-9ab9-f550b56e404e'::uuid,\\n    'ready',NULL,\\n    'https://checkout.wompi.co/l/concurrent-link-6327fb5753544425acb63302147c11ec',\\n    '2026-10-26T14:27:50.356Z'::timestamptz,\\n    'concurrent-link-6327fb5753544425acb63302147c11ec','payment_link',\\n    '2026-10-26T14:27:50.356Z'::timestamptz\\n  );\\n  PERFORM pg_catalog.set_config(\\n    'wompi.rpc_result',\\n    COALESCE(v_result ->> 'status','') || '|' || COALESCE(v_result ->> 'reason',''),\\n    true\\n  );\\nEXCEPTION WHEN OTHERS THEN\\n  PERFORM pg_catalog.set_config('wompi.rpc_error', SQLERRM, true);\\n  PERFORM pg_catalog.set_config('wompi.rpc_result', 'conflict|rpc_error', true);\\nEND;\\n$rpc$;\\nSELECT 'RPC_ERROR|' || pg_catalog.current_setting('wompi.rpc_error', true)\\nWHERE NULLIF(pg_catalog.current_setting('wompi.rpc_error', true), '') IS NOT NULL;\\nSELECT pg_catalog.current_setting('wompi.rpc_result', true);\\nSELECT pg_catalog.pg_sleep(1.0);\\nCOMMIT;\\nSELECT 'session_done|B';\",\"stdout\":\"{\\\"session\\\" : \\\"B\\\", \\\"current_database\\\" : \\\"postgres\\\", \\\"current_user\\\" : \\\"postgres\\\", \\\"barrier_relation\\\" : \\\"wompi_test_9552de79a0.concurrency_barrier\\\", \\\"search_path\\\" : \\\"\\\\\\\"\\\\\\\\$user\\\\\\\", public, extensions\\\", \\\"effective_search_path\\\" : [\\\"pg_catalog\\\",\\\"public\\\",\\\"extensions\\\"]}\\n{\\\"role\\\":\\\"service_role\\\"}\\n\\nconflict|provider_session_already_recorded\\n\\nsession_done|B\\n\",\"stderr\":\"NOTICE:  {\\\"session\\\" : \\\"B\\\", \\\"queried_attempt_id\\\" : \\\"ca232922-c98e-4f8a-86e7-9f289698b028\\\", \\\"attempt_found\\\" : 1, \\\"session_state\\\" : \\\"creating\\\", \\\"token_matches\\\" : true, \\\"expires_at\\\" : \\\"2026-10-26T14:19:50.791962+00:00\\\", \\\"db_now\\\" : \\\"2026-10-26T14:17:52.755641+00:00\\\"}\\n\",\"exit_code\":0,\"error\":null}",
+    "SESSION_B_DIAGNOSTIC={\"session\" : \"B\", \"current_database\" : \"postgres\", \"current_user\" : \"postgres\", \"barrier_relation\" : \"wompi_test_9552de79a0.concurrency_barrier\", \"search_path\" : \"\\\"\\\\$user\\\", public, extensions\", \"effective_search_path\" : [\"pg_catalog\",\"public\",\"extensions\"]}",
+    "SESSION_A_RESULT=ready|",
+    "SESSION_B_RESULT=conflict|provider_session_already_recorded",
+    "{\"label\":\"PERSISTENCE_VERIFICATION\",\"sql\":\"SELECT count(*)::text || '|' || count(provider_session_id)::text || '|' || count(DISTINCT provider_session_id)::text FROM public.payment_attempts WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028');\",\"stdout\":\"2|1|1\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "{\"label\":\"PERSISTENCE_SNAPSHOT\",\"sql\":\"SELECT json_build_object(\\n        'provider_session_row_count', (SELECT count(*) FROM public.payment_attempts WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028')),\\n        'attempts', (\\n          SELECT json_agg(json_build_object(\\n            'id', id,\\n            'session_state', session_state,\\n            'provider_session_id', provider_session_id\\n          ) ORDER BY id)\\n          FROM public.payment_attempts\\n          WHERE id IN ('858168ca-ef86-446a-8dec-b81cef862606','ca232922-c98e-4f8a-86e7-9f289698b028')\\n        )\\n      )::text;\",\"stdout\":\"{\\\"provider_session_row_count\\\" : 2, \\\"attempts\\\" : [{\\\"id\\\" : \\\"858168ca-ef86-446a-8dec-b81cef862606\\\", \\\"session_state\\\" : \\\"ready\\\", \\\"provider_session_id\\\" : \\\"concurrent-link-6327fb5753544425acb63302147c11ec\\\"}, {\\\"id\\\" : \\\"ca232922-c98e-4f8a-86e7-9f289698b028\\\", \\\"session_state\\\" : \\\"creating\\\", \\\"provider_session_id\\\" : null}]}\\n\",\"stderr\":\"\",\"exit_code\":0,\"error\":null}",
+    "Wompi session concurrency test passed: one ready result, one conflict, one persisted provider session."
+  ],
+  "Failure": null,
+  "Resources": {
+    "ContainerName": "wompi_dbtest_b91689cec4f24a23bd35348b6e38e57d",
+    "ContainerId": "3663bf50546ddccef57f1c51702393454cccd930095015e10b1abf145a7b0052",
+    "NetworkName": "wompi_dbtest_net_b91689cec4f24a23bd35348b6e38e57d",
+    "NetworkId": "fdb6722be700a88d6720fb16dcfb5fbf5840f8d993aa13e68ac0e9cd60fd19b6",
+    "VolumeName": "wompi_dbtest_data_b91689cec4f24a23bd35348b6e38e57d"
+  },
+  "StartedUtc": "2026-10-26T14:17:33.0285807Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container removed without -v",
+    "owned volume removed",
+    "owned network removed"
+  ]
+}

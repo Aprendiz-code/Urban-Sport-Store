@@ -1,0 +1,10 @@
+﻿{
+    "Status":  "failed",
+    "Retry":  "retry-14",
+    "Work":  "C:\\Users\\proba\\AppData\\Local\\Temp\\urban-sport-store-cancel-work-20261123-retry-14",
+    "Container":  "urban-sport-store-cancel-pg-20261123-retry-14",
+    "StartedAtUtc":  "2026-11-24T16:49:22.4679436Z",
+    "AttachedProcessAlive":  false,
+    "CompletedAtUtc":  "2026-11-24T16:49:22.7991677Z",
+    "AttachedProcessExitCode":  null
+}

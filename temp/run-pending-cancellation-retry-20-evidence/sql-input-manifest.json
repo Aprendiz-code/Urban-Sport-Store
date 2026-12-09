@@ -1,0 +1,74 @@
+﻿[
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "A: synthetic Supabase-compatible bootstrap",
+        "TargetName":  "00-bootstrap.sql",
+        "ContainerPath":  "/fixtures/00-bootstrap.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "20261021000100_production_pending_order_columns.sql",
+        "ContainerPath":  "/fixtures/20261021000100_production_pending_order_columns.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000100_production_pending_order_columns.sql",
+        "SourceSha256":  "81EAD4E387EA539913402002FFE181E936178F2190C6EFA78A9A9028F709C3E1"
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "20261021000200_production_payment_shipping_tables.sql",
+        "ContainerPath":  "/fixtures/20261021000200_production_payment_shipping_tables.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000200_production_payment_shipping_tables.sql",
+        "SourceSha256":  "412497413B8B46C523E9A3378DDC1C34F892B28388BDB040CF5F441512723AE9"
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "20261021000300_production_requote_rpcs.sql",
+        "ContainerPath":  "/fixtures/20261021000300_production_requote_rpcs.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021000300_production_requote_rpcs.sql",
+        "SourceSha256":  "64D06F4EFB5D78CC8B8BDA704EE7AE10F4C6A07ED1466924A8D0F03B448A420F"
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "B: unchanged source migration",
+        "TargetName":  "20261021221516_production_wompi_payment_link_sessions.sql",
+        "ContainerPath":  "/fixtures/20261021221516_production_wompi_payment_link_sessions.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\migrations\\20261021221516_production_wompi_payment_link_sessions.sql",
+        "SourceSha256":  "03FB891D2562CE720F56377BF71F53C39578D13EB9C223D2EB392EBAA1E39492"
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "D: reviewed cancellation candidate",
+        "TargetName":  "candidate-pending-order-cancellation.sql",
+        "ContainerPath":  "/fixtures/candidate-pending-order-cancellation.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase-review\\pending-order-cancellation-manually-versioned-20261121210907\\20261121210907_pending_order_cancellation.sql",
+        "SourceSha256":  "194F2C728D6E4EDC8C4ECC76BDF8428B18FB0BD825BCC4FE6C8861DB8B796932"
+    },
+    {
+        "Kind":  "file",
+        "Purpose":  "F: unchanged regression suite",
+        "TargetName":  "pending-order-cancellation-suite.sql",
+        "ContainerPath":  "/fixtures/pending-order-cancellation-suite.sql",
+        "SourcePath":  "C:\\Users\\proba\\OneDrive\\Desktop\\Urban Sport Store\\supabase\\tests\\pending_order_cancellation.test.sql",
+        "SourceSha256":  "6193547F4B2F36E3105865DE6FDB25164A775466B6F9EB0C583700FFC72776BD"
+    },
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "H: synthetic concurrent race fixtures",
+        "TargetName":  "race-fixtures.sql",
+        "ContainerPath":  "/fixtures/race-fixtures.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null
+    },
+    {
+        "Kind":  "generated-sql",
+        "Purpose":  "H: race postconditions",
+        "TargetName":  "race-assertions.sql",
+        "ContainerPath":  "/fixtures/race-assertions.sql",
+        "SourcePath":  null,
+        "SourceSha256":  null
+    }
+]

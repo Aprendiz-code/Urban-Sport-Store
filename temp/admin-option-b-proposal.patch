@@ -1,0 +1,128 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 6d70ba9..b28733f 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -35,7 +35,7 @@ import { getMyProfile, getProfileAccess, ProfileAccessVerificationError, updateM
+ import { getAdminPanelMenuLink } from "./admin-panel-menu";
+ import { resolveApiBaseUrl } from "../lib/api-config";
+ 
+-import adminApi, { AdminApiError, createSupabaseProductApi, updateSupabaseProductApi, deleteSupabaseProductApi, updateHomeContentApi, formatAdminApiError, isAdminAuthenticationError, type ProductArchiveResult } from "../lib/admin-api";
++import adminApi, { AdminApiError, createSupabaseProductApi, updateSupabaseProductApi, deleteSupabaseProductApi, updateHomeContentApi, formatAdminApiError, isAdminAuthenticationError } from "../lib/admin-api";
+ import { uploadProductImage, getPublicUrl, STORAGE_BUCKET } from "../lib/supabase-store";
+ import { recordAction } from "../lib/audit";
+ import { productSchema } from '../lib/schemas';
+@@ -3100,7 +3100,7 @@ function AccountPage({ onNavigate, onLogout, authUser, addresses, onCreateAddres
+ 
+ // ─── ADMIN DASHBOARD ──────────────────────────────────────────────────────────
+ 
+-function AdminDashboard({ onNavigate, products, productsStatus, productsError, onRetryProducts, categories, createProduct, updateProduct, setProductActive, archiveProduct, adjustStock, productRefresh, initialSection, adminRole, homeContent, setHomeContent, homePreviewProducts, setHomePreviewProducts, homeSaleProducts, setHomeSaleProducts, homeNewArrivals, setHomeNewArrivals, saveHomeContent, homeContentSaving, backendAdminAvailable }: {
++function AdminDashboard({ onNavigate, products, productsStatus, productsError, onRetryProducts, categories, createProduct, updateProduct, setProductActive, adjustStock, productRefresh, initialSection, adminRole, homeContent, setHomeContent, homePreviewProducts, setHomePreviewProducts, homeSaleProducts, setHomeSaleProducts, homeNewArrivals, setHomeNewArrivals, saveHomeContent, homeContentSaving, backendAdminAvailable }: {
+   onNavigate: (v: View) => void;
+   products: Product[];
+   productsStatus: ProductsStatus;
+@@ -3110,7 +3110,6 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+   createProduct: (product: Omit<Product, "id">) => Promise<void>;
+   updateProduct: (productId: string, updates: Partial<Product>) => Promise<void>;
+   setProductActive: (productId: string, isActive: boolean) => Promise<void>;
+-  archiveProduct: (productId: string) => Promise<ProductArchiveResult>;
+   adjustStock: (productId: string, movementType: 'in' | 'out' | 'correction', quantity: number, reason: string) => Promise<void>;
+   productRefresh: number;
+   initialSection?: string;
+@@ -3504,25 +3503,6 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+     }
+   };
+ 
+-  const handleProductArchive = async (product: Product) => {
+-    const confirmation = `¿Archivar "${product.name}"?\n\nEl producto dejará de aparecer en la tienda y permanecerá en administración como inactivo. Sus imágenes y datos históricos se conservarán.`;
+-    if (!window.confirm(confirmation)) return;
+-
+-    setDeletingProductId(product.id);
+-    try {
+-      const result = await archiveProduct(product.id);
+-      if (result.audit_status === "pending") {
+-        toast.error("Producto archivado; auditoría pendiente.");
+-      } else {
+-        toast.success("Producto archivado correctamente.");
+-      }
+-    } catch (error) {
+-      toast.error(formatAdminApiError(error, "No se pudo archivar el producto."));
+-    } finally {
+-      setDeletingProductId(null);
+-    }
+-  };
+-
+   const closeRowActions = (event: React.MouseEvent<HTMLButtonElement>) => {
+     event.currentTarget.closest("details")?.removeAttribute("open");
+   };
+@@ -3539,8 +3519,8 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
+         <button type="button" disabled={availabilityUpdatingId !== null || deletingProductId !== null} aria-busy={availabilityUpdatingId === product.id} onClick={(event) => { closeRowActions(event); void handleProductAvailabilityChange(product); }}>
+           <Check size={15} aria-hidden="true" /> {availabilityUpdatingId === product.id ? "Actualizando…" : product.isActive === false ? "Activar" : "Desactivar"}
+         </button>
+-        <button type="button" className="is-danger" disabled={availabilityUpdatingId !== null || deletingProductId !== null || product.isActive === false} aria-busy={deletingProductId === product.id} onClick={(event) => { closeRowActions(event); void handleProductArchive(product); }}>
+-          <Archive size={15} aria-hidden="true" /> {deletingProductId === product.id ? "Archivando…" : "Archivar"}
++        <button type="button" className="is-danger" disabled title="Acción de archivo no disponible en Preview">
++          <Archive size={15} aria-hidden="true" /> Archivar no disponible en Preview
+         </button>
+       </div>
+     </details>
+@@ -5581,16 +5561,6 @@ export default function App() {
+     try { recordAction(isActive ? 'activate_product' : 'deactivate_product', { id: productId }); } catch (error) { }
+   };
+ 
+-  const archiveProduct = async (productId: string): Promise<ProductArchiveResult> => {
+-    const result = await adminApi.archiveProductApi(productId);
+-    if (!result.archived || result.is_active !== false) {
+-      throw new Error('La API no confirmó el archivado del producto.');
+-    }
+-    setAdminProducts((current) => current.map((product) => product.id === productId ? { ...product, isActive: false } : product));
+-    try { recordAction('archive_product', { id: productId }); } catch (error) { }
+-    return result;
+-  };
+-
+   const adjustStock = async (productId: string, movementType: 'in' | 'out' | 'correction', quantity: number, reason: string) => {
+     const normalizedReason = reason.trim();
+     if (!normalizedReason) {
+@@ -5862,7 +5832,6 @@ export default function App() {
+           createProduct={createProduct}
+           updateProduct={updateProduct}
+           setProductActive={setProductActive}
+-          archiveProduct={archiveProduct}
+           adjustStock={adjustStock}
+           productRefresh={productRefresh}
+           initialSection={initialAdminSection}
+diff --git a/src/app/admin-products-source.test.ts b/src/app/admin-products-source.test.ts
+index fec2671..1fc276b 100644
+--- a/src/app/admin-products-source.test.ts
++++ b/src/app/admin-products-source.test.ts
+@@ -70,24 +70,13 @@ describe('admin products table data source', () => {
+     expect(appSource).toContain('break-words text-xs text-slate-600">{p.brand} · {p.category');
+   });
+ 
+-  it('offers permanent deletion with confirmation, loading state, and a safe FK fallback', () => {
+-    expect(appSource).toContain('handleSafeProductDelete');
+-    expect(appSource).toContain('hardDeleteProduct(product.id)');
+-    expect(appSource).toContain('¿Eliminar permanentemente "${product.name}"?');
+-    expect(appSource).toContain('se intentará limpiar sus archivos de Storage');
+-    expect(appSource).toContain('los carritos asociados pueden bloquear el borrado');
+-    expect(appSource).toContain('No se puede eliminar permanentemente porque tiene pedidos u registros asociados.');
+-    expect(appSource).toContain('Eliminar permanentemente');
+-    expect(appSource).not.toContain('{p.isActive !== false && <button type="button" onClick={() => void handleSafeProductDelete(p)}');
+-    expect(appSource).toContain('Eliminando…');
+-    expect(appSource).toContain('Producto eliminado permanentemente');
+-    expect(appSource).toContain('adminApi.deleteProductApi(productId)');
+-    const deleteAction = appSource.match(/const hardDeleteProduct = async[\s\S]*?\n  };/)?.[0] ?? '';
+-    expect(deleteAction.indexOf('await adminApi.deleteProductApi(productId)')).toBeGreaterThanOrEqual(0);
+-    expect(deleteAction.indexOf('await adminApi.deleteProductApi(productId)')).toBeLessThan(deleteAction.indexOf('setAdminProducts((current) => current.filter((product) => product.id !== productId))'));
+-    expect(appSource).toContain('El producto sí se eliminó de la base de datos, pero falló la limpieza de Storage');
+-    expect(appSource).toContain('se conservaron ${sharedCount} archivo(s) de Storage compartidos');
+-    expect(appSource).not.toContain('toast.success("Producto eliminado permanentemente");\n    } catch (error)');
++  it('keeps archive explicitly disabled while the Preview admin endpoint is excluded', () => {
++    const archiveAction = appSource.match(/<button type="button" className="is-danger" disabled title="Acción de archivo no disponible en Preview">([\s\S]*?)<\/button>/)?.[0] ?? '';
++
++    expect(archiveAction).toContain('Archivar no disponible en Preview');
++    expect(appSource).not.toContain('ProductArchiveResult');
++    expect(appSource).not.toContain('archiveProductApi');
++    expect(appSource).not.toContain('handleProductArchive');
+   });
+ 
+   it('keeps the admin avatar distinct from the regular user icon', () => {

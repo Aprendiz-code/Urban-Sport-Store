@@ -1,0 +1,7 @@
+"C:\Program Files\Docker\Docker\resources\bin\docker.exe" create --interactive --name urban-sport-store-cancel-pg-20261123-retry-19 --label com.urban-sport.cancel-retry=retry-19 --network none --env PGDATA=/var/lib/postgresql/data --mount type=bind,source=C:\Users\proba\AppData\Local\Temp\urban-sport-store-cancel-work-20261123-retry-19\pgdata,target=/var/lib/postgresql/data --entrypoint /bin/sh postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94 -c set -eu
+mkdir -p "$PGDATA" /var/run/postgresql
+chown -R postgres:postgres "$PGDATA"
+chown postgres:postgres /var/run/postgresql
+chmod 3777 /var/run/postgresql
+printf 'RETRY19_INIT_START\n'
+exec su-exec postgres sh -c 'initdb --username=postgres --auth-local=scram-sha-256 --auth-host=scram-sha-256 --pwfile=/dev/stdin -D "$PGDATA" && printf "RETRY19_INIT_COMPLETE\n" && exec postgres -D "$PGDATA" -c listen_addresses= -c password_encryption=scram-sha-256'

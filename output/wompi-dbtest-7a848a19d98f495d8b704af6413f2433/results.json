@@ -1,0 +1,42 @@
+{
+  "Result": "FAIL",
+  "RunId": "7a848a19d98f495d8b704af6413f2433",
+  "ImageTag": "public.ecr.aws/supabase/postgres:17.6.1.156",
+  "ImageId": "sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "RepoDigest": "public.ecr.aws/supabase/postgres@sha256:ca7871b587ca2c401ac0f325df6249c9aa0d25647ded34631158efc51176767f",
+  "AuthJwtSource": "https://github.com/supabase/auth/commit/3b77d62d71ad810697273a518a48bb0b539be4e6/migrations/20220531120530_add_auth_jwt_function.up.sql",
+  "AuthJwtBootstrapSha256": "A313272F3C4AE63456244AD7B0613F9EBBA84304B1C0A9F21A05A06ED971D23E",
+  "Dependencies": null,
+  "ExistingOrCreatedAuthJwtCatalog": {
+    "exists": false
+  },
+  "Steps": [
+    {
+      "Name": "auth-jwt-catalog",
+      "ExitCode": 0,
+      "Log": "auth-jwt-catalog.log"
+    },
+    {
+      "Name": "auth-jwt-bootstrap",
+      "ExitCode": 3,
+      "Log": "auth-jwt-bootstrap.log"
+    }
+  ],
+  "TapSummary": null,
+  "ConcurrencyOutput": [],
+  "Failure": "psql step 'auth-jwt-bootstrap' failed with exit 3.",
+  "Resources": {
+    "ContainerName": "wompi_dbtest_7a848a19d98f495d8b704af6413f2433",
+    "ContainerId": "0d8eac66cfd2e382380972db2e9e689dbf88d41badfd5362a32abffcbc10caa2",
+    "NetworkName": "wompi_dbtest_net_7a848a19d98f495d8b704af6413f2433",
+    "NetworkId": "d992d579e41725f2018e67ffc934f405bd44a9e306d2ec41abda35c1aedd0cd9",
+    "VolumeName": "wompi_dbtest_data_7a848a19d98f495d8b704af6413f2433"
+  },
+  "StartedUtc": "2026-10-23T18:55:16.1515912Z",
+  "ResultsSavedBeforeCleanup": true,
+  "Cleanup": [
+    "container removed without -v",
+    "owned volume removed",
+    "owned network removed"
+  ]
+}
