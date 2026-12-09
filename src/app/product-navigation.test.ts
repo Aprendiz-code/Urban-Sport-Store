@@ -56,7 +56,7 @@ describe('storefront product navigation', () => {
     expect(appSource).toContain('const [selectedSize, setSelectedSize] = useState(requiresSize ? "" : product.sizes[0] ?? "")');
     expect(appSource).toContain('if (product.stock <= 0 || (requiresSize && !selectedSize)) return false');
     expect(appSource).toContain('selectedSize === size');
-    expect(productCardSource).toContain('Tallas:');
+    expect(productCardSource).not.toContain('Tallas:');
     expect(productCardSource).not.toContain('Seleccionar talla de ${product.name}');
   });
 
@@ -67,6 +67,12 @@ describe('storefront product navigation', () => {
     expect(productCardSource).toContain('p-2.5 sm:space-y-3 sm:p-4');
     expect(productCardSource).toContain('Ver producto');
     expect(appSource).toContain('w-[calc((100vw-3.5rem)/2)] max-w-[220px]');
+  });
+
+  it('calculates catalog sidebar counts with the same matching rules as the filtered products', () => {
+    expect(appSource).toContain('const categoryCounts = useMemo(() => Object.fromEntries(');
+    expect(appSource).toContain('products.filter((product) => productMatchesCatalogSection(product, category)).length');
+    expect(appSource).toContain('const count = categoryCounts[category] ?? 0');
   });
 
   it('keeps the top benefits banner rotating through multiple messages', () => {

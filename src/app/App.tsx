@@ -2068,6 +2068,12 @@ function CatalogPage({ filterCategory, selectedBrand, setSelectedBrand, sortBy, 
 
   const allBrands = [...new Set(products.map((p) => p.brand))];
   const availableCategories = [...new Set([...categories.map((category) => category.name), ...getProductCategories(products), ...products.map((product) => product.catalogSection).filter((section): section is string => Boolean(section))])];
+  const categoryCounts = useMemo(() => Object.fromEntries(
+    availableCategories.map((category) => [
+      category,
+      products.filter((product) => productMatchesCatalogSection(product, category)).length,
+    ]),
+  ), [availableCategories, products]);
   const filtered = useMemo(() => {
     let list = products;
     if (selectedCat) list = list.filter((p) => productMatchesCatalogSection(p, selectedCat));
@@ -2098,7 +2104,7 @@ function CatalogPage({ filterCategory, selectedBrand, setSelectedBrand, sortBy, 
                   Todos ({products.length})
                 </button>
                 {availableCategories.map((category) => {
-                  const count = products.filter((product) => product.category === category).length;
+                  const count = categoryCounts[category] ?? 0;
                   return (
                     <button key={category} onClick={() => onCategorySelect(category)} className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex justify-between items-center ${selectedCat === category ? "bg-[#bfdbfe] text-[#0b1220] font-bold" : "text-slate-600 hover:bg-slate-100"}`}>
                       <span>{category}</span><span className="text-xs opacity-60">{count}</span>
@@ -2163,8 +2169,8 @@ function CatalogPage({ filterCategory, selectedBrand, setSelectedBrand, sortBy, 
                   <div className="grid grid-cols-2 gap-2">
                     {availableCategories.map((category) => (
                       <button key={category} onClick={() => onCategorySelect(category)}
-                        className={`rounded-2xl px-3 py-2 text-sm text-left ${selectedCat === category ? "bg-[#bfdbfe] text-[#0b1220]" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
-                        {category}
+                        className={`flex items-center justify-between rounded-2xl px-3 py-2 text-sm text-left ${selectedCat === category ? "bg-[#bfdbfe] text-[#0b1220]" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                        <span>{category}</span><span className="text-xs opacity-60">{categoryCounts[category] ?? 0}</span>
                       </button>
                     ))}
                   </div>
