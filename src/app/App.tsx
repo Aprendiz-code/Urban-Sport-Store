@@ -668,12 +668,6 @@ function ProductCard({ product, onSelect, onAddToCart }: {
           </div>
         )}
 
-        {requiresSize && (
-          <p className="text-xs font-semibold text-slate-600 sm:text-sm">
-            Tallas: <span className="font-normal text-slate-500">{product.sizes.slice(0, 6).join(" · ")}{product.sizes.length > 6 ? " · +" + (product.sizes.length - 6) : ""}</span>
-          </p>
-        )}
-
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:gap-3">
           <span className="price text-sm text-slate-900 sm:text-lg">{fmt(product.price)}</span>
           {hasRealDiscount && originalPrice !== undefined && (
@@ -2332,19 +2326,9 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
             </button>
           </div>
 
-          <a
-            href={`https://wa.me/573157760273?text=${encodeURIComponent(`Hola, necesito confirmar disponibilidad o talla del producto ${product.brand} ${product.name}.`)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-bold text-emerald-800 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            <MessageCircle size={18} aria-hidden="true" /> Consultar disponibilidad o talla
-          </a>
-
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2">
             <div className="flex gap-2"><Truck size={18} className="shrink-0 text-[#1e3a8a]" /><span>Envío calculado en el carrito y checkout.</span></div>
             <div className="flex gap-2"><RefreshCw size={18} className="shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de 30 días, sujeto a la política.</span></div>
-            <div className="flex gap-2 sm:col-span-2"><DollarSign size={18} className="shrink-0 text-[#1e3a8a]" /><span>Consulta medios de pago disponibles según el destino y la opción de pago seleccionada.</span></div>
           </div>
         </section>
       </div>
