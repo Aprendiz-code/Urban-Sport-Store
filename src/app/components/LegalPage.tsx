@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 export type LegalKind = "privacy" | "terms" | "shipping" | "returns" | "contact" | "cookies" | "payments" | "about" | "faq" | "sizing";
 
@@ -113,14 +113,6 @@ export default function LegalPage({ kind, onNavigate }: { kind: LegalKind; onNav
           <button type="button" onClick={() => onNavigate("catalog")} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0b1220] px-5 text-sm font-bold text-white hover:bg-slate-800">
             Explorar catálogo <ArrowRight size={16} aria-hidden="true" />
           </button>
-          <a
-            href="https://wa.me/573157760273?text=Hola%2C%20necesito%20informacion%20sobre%20mi%20pedido%20en%20Urban%20Sport%20Store."
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 text-sm font-bold text-emerald-800 hover:bg-emerald-100"
-          >
-            <MessageCircle size={17} aria-hidden="true" /> WhatsApp
-          </a>
           <button type="button" onClick={() => onNavigate("home")} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 text-sm font-bold text-slate-700 hover:bg-slate-50">
             <ArrowLeft size={16} aria-hidden="true" /> Volver
           </button>
