@@ -42,7 +42,7 @@ const LEGAL_CONTENT: Record<LegalKind, { title: string; eyebrow: string; paragra
     eyebrow: "Atencion al cliente",
     paragraphs: [
       "Para asesorias, soporte, pedidos y seguimiento puedes escribirnos a Urbansportstore@outlook.com o por WhatsApp.",
-      "Horario publicado: lunes a sabado, con respuesta en el menor tiempo posible.",
+      "Horario publicado: lunes a domingo, con respuesta en el menor tiempo posible.",
     ],
   },
   cookies: {
