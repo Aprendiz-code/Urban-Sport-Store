@@ -9,7 +9,8 @@ describe('footer contact and policy links', () => {
     expect(appSource).toContain('isConfiguredStoreValue(STORE_CONFIG.contact.legalName)');
     expect(appSource).toContain('getConfiguredEmail(STORE_CONFIG.contact.email)');
     expect(appSource).toContain('getConfiguredHttpUrl(STORE_CONFIG.contact.instagramUrl)');
-    expect(appSource).toContain('<WhatsAppFloatingButton />');
+    expect(appSource).toContain('<WhatsAppFloatingButton view={view} />');
+    expect(appSource).toContain('view === "product" || view === "checkout" || view === "payment-return"');
     expect(configSource).toContain('legalName: "TODO_LEGAL_NAME"');
     expect(appSource).not.toContain('573157760273');
     expect(appSource).not.toContain('Urbansportstore@outlook.com');

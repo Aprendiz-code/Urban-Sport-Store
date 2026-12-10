@@ -32,10 +32,14 @@ export const STORE_CONFIG = {
   },
   changesWindowDays: 30,
   paymentProvider: "Wompi",
-  activePaymentMethods: ["Wompi"] as const,
   originalProductGuarantee: {
     sourcingDescription: "TODO_PRODUCT_ORIGIN",
     doubtResolution: "TODO_ORIGINALITY_REMEDY",
+  },
+  newsletterIncentive: {
+    enabled: false,
+    percent: 10,
+    redemptionConfigured: false,
   },
 } as const;
 
@@ -45,7 +49,9 @@ export const SHIPPING_RATE_STARTS = Object.entries(shippingTariffs.weightBands[0
 export const SHIPPING_ESTIMATED_DELIVERY_DAYS = shippingTariffs.estimatedDeliveryDays;
 
 export function isConfiguredStoreValue(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0 && !/^TODO_/i.test(value.trim());
+  if (typeof value !== "string") return false;
+  const normalized = value.trim();
+  return normalized.length > 0 && !/^TODO_/i.test(normalized) && !/^\[[^\]]+\]$/.test(normalized);
 }
 
 export function getConfiguredEmail(value: string): string | null {
@@ -58,7 +64,7 @@ export function getConfiguredHttpUrl(value: string): string | null {
   if (!isConfiguredStoreValue(value)) return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+    return url.protocol === "https:" ? url.toString() : null;
   } catch {
     return null;
   }

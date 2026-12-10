@@ -1,9 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import TrustSection from './components/TrustSection';
 
+const appSource = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
+
 describe('home trust content', () => {
+  it('uses the central hero copy instead of persisted admin overrides', () => {
+    expect(appSource).toContain('title={STORE_CONFIG.homeHeroTitle}');
+    expect(appSource).toContain('subtitle={STORE_CONFIG.homeHeroSubtitle}');
+    expect(appSource).toContain('id="admin-home-hero-title" value={STORE_CONFIG.homeHeroTitle} readOnly');
+    expect(appSource).toContain('id="admin-home-hero-subtitle" value={STORE_CONFIG.homeHeroSubtitle} readOnly');
+  });
+
   it('renders trust information and its policy navigation', () => {
     const html = renderToStaticMarkup(createElement(TrustSection, { onNavigate: vi.fn() }));
 

@@ -6,6 +6,8 @@ describe('configured store contacts', () => {
     expect(buildWhatsAppUrl('TODO_WHATSAPP', 'la tienda')).toBeNull();
     expect(getConfiguredEmail('TODO_EMAIL')).toBeNull();
     expect(getConfiguredHttpUrl('TODO_INSTAGRAM_URL')).toBeNull();
+    expect(getConfiguredEmail('[CORREO]')).toBeNull();
+    expect(getConfiguredHttpUrl('[URL RED SOCIAL]')).toBeNull();
   });
 
   it('creates a contextual WhatsApp link only for a valid +57 number', () => {
@@ -19,6 +21,7 @@ describe('configured store contacts', () => {
     expect(getConfiguredEmail('contacto@example.co')).toBe('contacto@example.co');
     expect(getConfiguredEmail('invalid-email')).toBeNull();
     expect(getConfiguredHttpUrl('https://instagram.com/urban')).toBe('https://instagram.com/urban');
+    expect(getConfiguredHttpUrl('http://instagram.com/urban')).toBeNull();
     expect(getConfiguredHttpUrl('javascript:alert(1)')).toBeNull();
   });
 });

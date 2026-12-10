@@ -164,14 +164,11 @@ export default function LegalPage({ kind, onNavigate }: { kind: LegalKind; onNav
 
         {kind === "payments" && (
           <section className="mt-6" aria-labelledby="active-payment-methods-title">
-            <h2 id="active-payment-methods-title" className="text-lg font-bold text-slate-900">Medios habilitados</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {STORE_CONFIG.activePaymentMethods.map((method) => <li key={method} className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800">{method}</li>)}
-              {STORE_CONFIG.shipping.contraDeliveryEnabled && deliveryCoverageConfigured && (
-                <li className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800">Contra entrega</li>
-              )}
-            </ul>
-            {STORE_CONFIG.shipping.contraDeliveryEnabled && deliveryCoverageConfigured && <p className="mt-3 text-sm text-slate-600">Cobertura de contra entrega: {STORE_CONFIG.shipping.contraDeliveryCoverage}.</p>}
+            <h2 id="active-payment-methods-title" className="text-lg font-bold text-slate-900">Pago en línea</h2>
+            <p className="mt-3 inline-flex rounded border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800">Procesador: {STORE_CONFIG.paymentProvider}</p>
+            {STORE_CONFIG.shipping.contraDeliveryEnabled && deliveryCoverageConfigured && (
+              <p className="mt-3 text-sm font-semibold text-slate-800">Pago contra entrega disponible. Cobertura: {STORE_CONFIG.shipping.contraDeliveryCoverage}.</p>
+            )}
             <p className="mt-3 text-sm text-slate-600">La disponibilidad de cada opción se confirma en el checkout de pago.</p>
           </section>
         )}

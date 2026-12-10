@@ -29,9 +29,13 @@ export default async function handler(req: any, res: any) {
     const body = await parseJsonBody(req);
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     const source = typeof body.source === 'string' ? body.source.trim() : undefined;
+    const consentAccepted = body.consentAccepted === true;
 
     if (!email || !EMAIL_REGEX.test(email)) {
       throw new ApiError(400, 'El correo electrónico no es válido.');
+    }
+    if (!consentAccepted) {
+      throw new ApiError(400, 'Debes aceptar la Política de Privacidad para continuar.');
     }
 
     if (!supabaseAdmin) {
@@ -42,6 +46,7 @@ export default async function handler(req: any, res: any) {
       email,
       source: source || null,
       status: 'ACTIVE',
+      consent_at: new Date().toISOString(),
     });
 
     if (error) {

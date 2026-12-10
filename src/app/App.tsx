@@ -157,7 +157,8 @@ type Category = string;
 type Product = DomainProduct;
 type AdminProductImageSelection = { id: string; src: string; permanentUrl?: string; file?: File; previewUrl?: string };
 
-function WhatsAppFloatingButton() {
+function WhatsAppFloatingButton({ view }: { view: View }) {
+  if (view === "product" || view === "checkout" || view === "payment-return") return null;
   const href = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la página actual");
   if (!href) return null;
 
@@ -271,7 +272,7 @@ const TOP_BENEFITS_MESSAGES = [
   "Consulta el costo de envío antes de pagar",
   "Revisa la cobertura y el plazo estimado en el checkout",
   "Consulta las condiciones de cambios antes de comprar",
-  "El pago en línea se gestiona mediante Wompi",
+  `El pago en línea se gestiona mediante ${STORE_CONFIG.paymentProvider}`,
   "Consulta disponibilidad y tallas en cada producto",
 ] as const;
 
@@ -1692,6 +1693,10 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
   const orderedBrands = BRAND_ORDER.map((key) => BRAND_LOGOS[key]);
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL?.trim() || STORE_CONFIG.privacyPolicyPath;
+  const newsletterIncentive = STORE_CONFIG.newsletterIncentive;
+  const newsletterIncentiveVisible = newsletterIncentive.enabled
+    && newsletterIncentive.redemptionConfigured
+    && newsletterIncentive.percent > 0;
   const configuredContactEmail = getConfiguredEmail(STORE_CONFIG.contact.email);
   const configuredContactWhatsApp = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la tienda");
   const configuredInstagramUrl = getConfiguredHttpUrl(STORE_CONFIG.contact.instagramUrl);
@@ -1738,7 +1743,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
     setNewsletterError(false);
 
     try {
-      await subscribeToNewsletter(email);
+      await subscribeToNewsletter(email, newsletterConsent);
       setNewsletterEmail("");
       setNewsletterMessage("Tu correo quedó registrado para recibir novedades.");
       setNewsletterConsent(false);
@@ -1755,8 +1760,8 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
     <main id="main-content" className="home-page">
       <Suspense fallback={<section className="min-h-[610px] bg-[#0b1220]" aria-label="Cargando presentación principal" />}>
         <HomeHero
-          title={content.heroTitle || DEFAULT_HERO_TITLE}
-          subtitle={content.heroSubtitle || DEFAULT_HERO_SUBTITLE}
+          title={STORE_CONFIG.homeHeroTitle}
+          subtitle={STORE_CONFIG.homeHeroSubtitle}
           onBrowse={() => { onCategorySelect(null); onNavigate("catalog"); }}
         />
       </Suspense>
@@ -1921,10 +1926,13 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
           <div className="home-newsletter__copy">
             <p className="home-section-kicker">Mantente al día</p>
             <h2 className="home-section-heading" id="home-newsletter-title" data-outline="NOVEDADES" aria-label="Recibe novedades">Recibe novedades</h2>
-            <p>Recibe novedades sobre lanzamientos, nuevas colecciones y promociones disponibles.</p>
+            <p>Recibe novedades sobre lanzamientos y colecciones disponibles.</p>
+            {newsletterIncentiveVisible && (
+              <p className="mt-3 font-semibold">Obtén {newsletterIncentive.percent}% en tu primera compra. Aplican condiciones.</p>
+            )}
           </div>
           <div className="home-newsletter__form-area">
-          <form onSubmit={handleNewsletterSubmit} className="home-newsletter__form" aria-live="polite">
+          <form onSubmit={handleNewsletterSubmit} className="home-newsletter__form" noValidate>
             <label htmlFor="newsletter-email" className="sr-only">Correo electrónico</label>
             <input
               id="newsletter-email"
@@ -1934,28 +1942,42 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
               required
               disabled={!newsletterAvailable}
               value={newsletterEmail}
-              onChange={(event) => setNewsletterEmail(event.target.value)}
+              onChange={(event) => {
+                setNewsletterEmail(event.target.value);
+                setNewsletterMessage("");
+                setNewsletterError(false);
+              }}
               placeholder="tu@email.com"
               className="home-newsletter__input"
+              aria-invalid={newsletterError && /correo válido/i.test(newsletterMessage)}
+              aria-describedby="newsletter-feedback"
             />
             <button
               type="submit"
-              disabled={newsletterLoading || !newsletterAvailable || !newsletterConsent}
+              disabled={newsletterLoading || !newsletterAvailable}
               className="home-newsletter__submit"
             >
               {newsletterLoading ? "Enviando…" : "Suscribirme"}
             </button>
           </form>
-          <label className="home-newsletter__consent">
+          <label htmlFor="newsletter-consent" className="home-newsletter__consent">
             <input
+              id="newsletter-consent"
+              name="consentAccepted"
               type="checkbox"
               checked={newsletterConsent}
-              onChange={(event) => setNewsletterConsent(event.target.checked)}
+              onChange={(event) => {
+                setNewsletterConsent(event.target.checked);
+                setNewsletterMessage("");
+                setNewsletterError(false);
+              }}
               className="mt-0.5 accent-primary focus-visible:outline-white focus-visible:outline-offset-2"
-              aria-label="Acepto la Política de Privacidad"
+              aria-required="true"
+              aria-invalid={newsletterError && /aceptar la política/i.test(newsletterMessage)}
+              aria-describedby="newsletter-feedback"
             />
             <span>
-              Al suscribirte aceptas nuestra <a href={privacyPolicyUrl} className="font-bold underline underline-offset-2 focus-visible:outline-white focus-visible:outline-offset-2">Política de Privacidad</a>.
+              Autorizo el tratamiento de mis datos para recibir novedades según la <a href={privacyPolicyUrl} className="font-bold underline underline-offset-2 focus-visible:outline-white focus-visible:outline-offset-2">Política de Privacidad</a>.
             </span>
           </label>
           {!newsletterAvailable && (
@@ -1964,7 +1986,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
             </p>
           )}
           {newsletterMessage && (
-            <p role={newsletterError ? "alert" : "status"} aria-live="polite" className={`mt-3 text-sm ${newsletterError ? "text-red-100" : "text-emerald-100"}`}>
+            <p id="newsletter-feedback" role={newsletterError ? "alert" : "status"} aria-live="polite" className={`mt-3 text-sm ${newsletterError ? "text-red-100" : "text-emerald-100"}`}>
               {newsletterMessage}
             </p>
           )}
@@ -2367,7 +2389,7 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
 
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2">
             <div className="flex gap-2"><Truck size={18} className="shrink-0 text-[#1e3a8a]" /><span>Envío calculado en el carrito y checkout.</span></div>
-            <div className="flex gap-2"><RefreshCw size={18} className="shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de 30 días, sujeto a la política.</span></div>
+            <div className="flex gap-2"><RefreshCw size={18} className="shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de {STORE_CONFIG.changesWindowDays} días, sujeto a la política.</span></div>
           </div>
         </section>
       </div>
@@ -2445,7 +2467,7 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
           <ul className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             <li className="flex items-start gap-2"><Truck size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Consulta la cobertura de tu municipio en el cotizador.</span></li>
             <li className="flex items-start gap-2"><DollarSign size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Pago en línea mediante {STORE_CONFIG.paymentProvider}.</span></li>
-            <li className="flex items-start gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de 30 días, sujeto a condiciones.</span></li>
+            <li className="flex items-start gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de {STORE_CONFIG.changesWindowDays} días, sujeto a condiciones.</span></li>
           </ul>
         </div>
       </section>
@@ -2983,10 +3005,10 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
               )}
               {requoteError && <p role="alert" className="text-sm text-amber-900">{requoteError}</p>}
               <h3 className="text-lg font-extrabold text-slate-900 mb-2">Método de pago</h3>
-              <p className="mb-4 text-sm text-slate-500">Continuarás de forma segura al pago configurado en Wompi.</p>
+              <p className="mb-4 text-sm text-slate-500">Continuarás al pago alojado de {STORE_CONFIG.paymentProvider}.</p>
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-                <p className="font-semibold text-slate-900">Wompi</p>
-                <p className="mt-1">El pedido se registrará como pendiente y continuarás en el checkout alojado de Wompi.</p>
+                <p className="font-semibold text-slate-900">{STORE_CONFIG.paymentProvider}</p>
+                <p className="mt-1">El pedido se registrará como pendiente y continuarás en el checkout alojado del proveedor.</p>
                 <p className="mt-1">El estado solo cambiará cuando el servidor verifique la notificación de pago.</p>
               </div>
               {paymentError && <p role="alert" className="text-sm font-medium text-red-700">{paymentError}</p>}
@@ -3012,7 +3034,7 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
                     ? 'Confirmar nuevo total y pagar'
                     : resumedOrder && shippingQuote?.id !== resumedOrder.shippingQuoteId
                       ? 'Revisar nuevo total'
-                      : <>Pagar con Wompi <ArrowRight size={15} /></>
+                      : <>Pagar con {STORE_CONFIG.paymentProvider} <ArrowRight size={15} /></>
                 : <>Continuar <ChevronRight size={15} /></>}
             </Btn>
           </div>
@@ -4919,12 +4941,12 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
 
                 <div className="grid gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Título hero</label>
-                    <input value={homeContent.heroTitle} onChange={(e) => updateHomeContentField("heroTitle", e.target.value)} className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900" />
+                    <label htmlFor="admin-home-hero-title" className="block text-xs font-bold uppercase text-slate-500 mb-2">Título hero</label>
+                    <input id="admin-home-hero-title" value={STORE_CONFIG.homeHeroTitle} readOnly className="w-full rounded-3xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Subtítulo hero</label>
-                    <textarea value={homeContent.heroSubtitle} onChange={(e) => updateHomeContentField("heroSubtitle", e.target.value)} rows={3} className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900" />
+                    <label htmlFor="admin-home-hero-subtitle" className="block text-xs font-bold uppercase text-slate-500 mb-2">Subtítulo hero</label>
+                    <textarea id="admin-home-hero-subtitle" value={STORE_CONFIG.homeHeroSubtitle} readOnly rows={3} className="w-full rounded-3xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700" />
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Etiqueta sección categorías</label>
@@ -4949,8 +4971,8 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
                 <div className="space-y-6">
                   <div className="rounded-[28px] border border-white/10 bg-slate-950 p-5">
                     <p className="text-xs uppercase text-slate-400 tracking-[0.24em] mb-2">Hero</p>
-                    <h3 className="text-2xl font-extrabold text-white">{homeContent.heroTitle}</h3>
-                    <p className="mt-3 text-sm text-slate-300 leading-relaxed">{homeContent.heroSubtitle}</p>
+                    <h3 className="text-2xl font-extrabold text-white">{STORE_CONFIG.homeHeroTitle}</h3>
+                    <p className="mt-3 text-sm text-slate-300 leading-relaxed">{STORE_CONFIG.homeHeroSubtitle}</p>
                       <div className="mt-5 rounded-3xl bg-slate-900/80 p-4">
                         <p className="text-xs uppercase text-slate-400 tracking-[0.24em] mb-2">{homeContent.categorySectionLabel}</p>
                         <h4 className="text-lg font-bold text-white">{homeContent.categorySectionTitle}</h4>
@@ -6241,9 +6263,9 @@ export default function App() {
     const routeDescriptions: Partial<Record<View, string>> = {
       privacy: "Conoce cómo Urban Sport Store trata los datos necesarios para pedidos, envíos y atención al cliente.",
       terms: "Consulta las condiciones de compra, disponibilidad, pago y despacho de Urban Sport Store.",
-      shipping: "Consulta el envío a toda Colombia, el cálculo con Coordinadora y las condiciones antes de finalizar tu pedido.",
-      returns: "Conoce el proceso de cambios y devoluciones dentro de los primeros 30 días con Urban Sport Store.",
-      contact: "Contacta a Urban Sport Store por WhatsApp o correo para pedidos, soporte y seguimiento.",
+      shipping: "Consulta cobertura, tarifa y plazo de envío antes de finalizar tu pedido.",
+      returns: `Conoce el proceso de cambios y devoluciones dentro de ${STORE_CONFIG.changesWindowDays} días con Urban Sport Store.`,
+      contact: "Consulta los canales de contacto publicados por Urban Sport Store.",
       cookies: "Conoce cómo Urban Sport Store utiliza tecnologías esenciales para el carrito, la sesión y las preferencias.",
       payments: `Consulta los métodos disponibles en el checkout de ${STORE_CONFIG.paymentProvider}.`,
       about: "Conoce Urban Sport Store y su enfoque en zapatillas, ropa deportiva y accesorios en Colombia.",
@@ -6308,12 +6330,12 @@ export default function App() {
           {
             "@type": "Question",
             name: "¿Puedo consultar una talla?",
-            acceptedAnswer: { "@type": "Answer", text: "Si tienes dudas sobre talla o disponibilidad, escribe al canal oficial de WhatsApp." },
+            acceptedAnswer: { "@type": "Answer", text: "Revisa la información de talla y disponibilidad de la ficha del producto y consulta los canales de contacto publicados." },
           },
           {
             "@type": "Question",
             name: "¿Cómo solicito un cambio?",
-            acceptedAnswer: { "@type": "Answer", text: "Conserva el empaque y solicita el cambio dentro de 30 días con fotos y el número de pedido." },
+            acceptedAnswer: { "@type": "Answer", text: `Conserva el empaque y consulta la política para solicitar un cambio dentro de ${STORE_CONFIG.changesWindowDays} días.` },
           },
         ],
       };
@@ -7152,7 +7174,7 @@ export default function App() {
       )}
       {view === "admin" && !authReady && <main role="status" className="min-h-screen pt-32 text-center text-slate-600">Verificando sesión administrativa...</main>}
 
-      {view !== "admin" && <WhatsAppFloatingButton />}
+      {view !== "admin" && <WhatsAppFloatingButton view={view} />}
       {view !== "admin" && <ShoppingAssistant />}
 
       {cartOpen && (

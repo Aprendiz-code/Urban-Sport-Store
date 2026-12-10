@@ -30,27 +30,42 @@ describe('newsletter endpoint', () => {
     };
   }
 
-  async function submitNewsletter(email: string) {
+  async function submitNewsletter(email: string, consentAccepted: boolean | null = true) {
     const request = new EventEmitter() as EventEmitter & { method: string };
     request.method = 'POST';
     const response = createResponse();
     const result = handler(request, response);
-    request.emit('data', JSON.stringify({ email, source: 'home' }));
+    request.emit('data', JSON.stringify({
+      email,
+      source: 'home',
+      ...(consentAccepted === null ? {} : { consentAccepted }),
+    }));
     request.emit('end');
     await result;
     return response;
   }
 
-  it('persists a validated signup through the server admin client', async () => {
+  it('persists a validated signup and server-generated consent timestamp', async () => {
     const response = await submitNewsletter('client@example.test');
 
     expect(supabaseAdmin!.from).toHaveBeenCalledWith('newsletter_subscribers');
-    expect(insert).toHaveBeenCalledWith({
+    const inserted = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(inserted).toMatchObject({
       email: 'client@example.test',
       source: 'home',
       status: 'ACTIVE',
     });
+    expect(typeof inserted.consent_at).toBe('string');
+    expect(Number.isNaN(Date.parse(inserted.consent_at as string))).toBe(false);
     expect(response.statusCode).toBe(201);
+  });
+
+  it('rejects a signup when explicit consent is missing', async () => {
+    const response = await submitNewsletter('client@example.test', null);
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error.message).toBe('Debes aceptar la Política de Privacidad para continuar.');
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('returns 409 when the database reports a duplicate email', async () => {
