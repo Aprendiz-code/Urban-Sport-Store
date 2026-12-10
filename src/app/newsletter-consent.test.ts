@@ -8,6 +8,10 @@ const newsletterForm = appSource.slice(
 );
 
 describe('newsletter form consent accessibility', () => {
+  it('hides the newsletter section unless the server content enables it', () => {
+    expect(appSource).toContain('{content.newsletterEnabled === true && (');
+  });
+
   it('starts unchecked and associates consent and feedback with labels', () => {
     expect(appSource).toContain('useState(false);');
     expect(newsletterForm).toContain('id="newsletter-email"');

@@ -42,6 +42,15 @@ export default async function handler(req: any, res: any) {
       throw new ApiError(503, 'El newsletter no está disponible temporalmente.');
     }
 
+    const { data: homeContent, error: homeContentError } = await supabaseAdmin
+      .from('home_content')
+      .select('newsletter_enabled')
+      .eq('key', 'homepage')
+      .maybeSingle();
+    if (homeContentError || homeContent?.newsletter_enabled !== true) {
+      throw new ApiError(503, 'El newsletter no está disponible temporalmente.');
+    }
+
     const { error } = await supabaseAdmin.from('newsletter_subscribers').insert({
       email,
       source: source || null,

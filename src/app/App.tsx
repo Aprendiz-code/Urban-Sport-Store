@@ -1923,6 +1923,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
 
       <TrustSection onNavigate={(target) => onNavigate(target)} />
 
+      {content.newsletterEnabled === true && (
       <section className="home-newsletter" aria-labelledby="home-newsletter-title">
         <div className="home-shell home-newsletter__inner">
           <div className="home-newsletter__copy">
@@ -1995,6 +1996,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
           </div>
         </div>
       </section>
+      )}
 
     </main>
       <footer className="home-footer">

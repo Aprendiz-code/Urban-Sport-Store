@@ -9,10 +9,20 @@ vi.mock('../../lib/api-helpers/supabase.js', () => ({
 
 describe('newsletter endpoint', () => {
   const insert = vi.fn();
+  const homeContentQuery = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(supabaseAdmin!.from).mockReturnValue({ insert } as never);
+    homeContentQuery.select.mockReturnValue(homeContentQuery);
+    homeContentQuery.eq.mockReturnValue(homeContentQuery);
+    homeContentQuery.maybeSingle.mockResolvedValue({ data: { newsletter_enabled: true }, error: null });
+    vi.mocked(supabaseAdmin!.from).mockImplementation((table: string) => (
+      table === 'home_content' ? homeContentQuery : { insert }
+    ) as never);
     insert.mockResolvedValue({ error: null });
   });
 
@@ -65,6 +75,25 @@ describe('newsletter endpoint', () => {
 
     expect(response.statusCode).toBe(400);
     expect(JSON.parse(response.body).error.message).toBe('Debes aceptar la Política de Privacidad para continuar.');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a signup when newsletter_enabled is false', async () => {
+    homeContentQuery.maybeSingle.mockResolvedValueOnce({ data: { newsletter_enabled: false }, error: null });
+
+    const response = await submitNewsletter('client@example.test');
+
+    expect(response.statusCode).toBe(503);
+    expect(JSON.parse(response.body).error.message).toBe('El newsletter no está disponible temporalmente.');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when newsletter availability cannot be read', async () => {
+    homeContentQuery.maybeSingle.mockResolvedValueOnce({ data: null, error: { code: 'XX000' } });
+
+    const response = await submitNewsletter('client@example.test');
+
+    expect(response.statusCode).toBe(503);
     expect(insert).not.toHaveBeenCalled();
   });
 
