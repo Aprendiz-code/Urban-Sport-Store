@@ -13,6 +13,7 @@ import "./admin-panel.css";
 import "./components/home-page.css";
 import HorizontalProductCarousel from "./components/ProductCarousel";
 const HomeHero = lazy(() => import("./components/HomePromoCarousel"));
+import TrustSection from "./components/TrustSection";
 const AdminShippingRates = lazy(() => import("./components/AdminShippingRates"));
 import { STORE_CONFIG } from "./store-config";
 import ShoppingAssistant from "./components/ShoppingAssistant";
@@ -238,15 +239,15 @@ interface HomePageContent {
 }
 
 const LOCAL_ADDRESS_STORAGE = "urbansport_addresses";
-const DEFAULT_HERO_TITLE = "Zapatillas y ropa deportiva para moverte con estilo";
-const DEFAULT_HERO_SUBTITLE = "Encuentra zapatillas, ropa y accesorios de marcas deportivas en Colombia. Envíos a todo el país, pago contra entrega disponible y cambios dentro de 30 días.";
+const DEFAULT_HERO_TITLE = STORE_CONFIG.homeHeroTitle;
+const DEFAULT_HERO_SUBTITLE = STORE_CONFIG.homeHeroSubtitle;
 const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&w=1600&h=900&q=85";
 const TOP_BENEFITS_MESSAGES = [
-  "Envío gratis a toda Colombia por compras superiores a $400.000",
-  "Compra 100% segura: aceptamos todos los medios de pago",
-  "Atención y soporte 24/7 para resolver tus dudas",
-  "Productos 100% originales con garantía de marca",
-  "Productos 100% originales con garantía de marca",
+  "Consulta el costo de envío antes de pagar",
+  "Revisa la cobertura y el plazo estimado en el checkout",
+  "Consulta las condiciones de cambios antes de comprar",
+  "El pago en línea se gestiona mediante Wompi",
+  "Consulta disponibilidad y tallas en cada producto",
 ] as const;
 
 const loadStoredAddresses = (): Address[] => {
@@ -1880,44 +1881,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
         </section>
       )}
 
-      <section className="home-value" aria-labelledby="home-policies-title">
-        <div className="home-shell">
-          <div className="home-section-intro">
-            <p className="home-section-kicker">Compra con tranquilidad</p>
-            <h2 id="home-policies-title" className="home-section-heading" data-outline="RESPALDO" aria-label="Confianza en cada paso">Confianza en cada paso</h2>
-          </div>
-          <div className="home-value-grid">
-          <article id="shipping-policy" className="home-value-card scroll-mt-[13rem] sm:scroll-mt-[8rem]">
-            <div className="home-value-card__icon">
-                <Truck size={20} aria-hidden="true" />
-            </div>
-              <p className="home-value-card__eyebrow">A todo Colombia</p>
-              <h3>Envíos nacionales</h3>
-              <p>Realizamos envíos a ciudades y municipios de todo Colombia. En el carrito y checkout podrás seleccionar tu destino y calcular la tarifa según la ciudad, la zona de entrega y el peso de los productos. La cotización y el plazo estimado se muestran antes de confirmar el pedido, y no podrás continuar si no existe una cotización válida.</p>
-              <a href={STORE_CONFIG.shippingPath} className="home-value-card__link">Ver información de envío <ArrowRight size={15} aria-hidden="true" /></a>
-          </article>
-          <article id="returns-policy" className="home-value-card scroll-mt-[13rem] sm:scroll-mt-[8rem]">
-            <div className="home-value-card__icon">
-                <RefreshCw size={20} aria-hidden="true" />
-            </div>
-              <p className="home-value-card__eyebrow">Políticas de cambios y devoluciones</p>
-              <h3>Cambios y devoluciones</h3>
-              <p>Puedes solicitar cambios o devoluciones dentro de los primeros 30 días calendario posteriores a tu compra, siempre que el producto se encuentre en las mismas condiciones en las que fue entregado.</p>
-              <p className="text-sm leading-relaxed">El costo del envío de regreso corre por cuenta del cliente. La gestión de la solicitud no tiene costo adicional por parte de Urban Sport Store.</p>
-              <a href={STORE_CONFIG.returnsPath} className="home-value-card__link">Conocer la política <ArrowRight size={15} aria-hidden="true" /></a>
-          </article>
-          <article className="home-value-card home-value-card--payments">
-            <div className="home-value-card__icon">
-              <DollarSign size={20} aria-hidden="true" />
-            </div>
-            <p className="home-value-card__eyebrow">Opciones para ti</p>
-            <h3>Métodos de pago</h3>
-            <p>Paga con Wompi mediante tarjeta de crédito o débito, PSE, Nequi, Daviplata y transferencia desde Bancolombia. La disponibilidad final se confirma en el checkout.</p>
-            <span className="home-value-card__footnote">También puedes pagar contra entrega según cobertura.</span>
-          </article>
-          </div>
-        </div>
-      </section>
+      <TrustSection onNavigate={(target) => onNavigate(target)} />
 
       <section className="home-newsletter" aria-labelledby="home-newsletter-title">
         <div className="home-shell home-newsletter__inner">
@@ -4225,8 +4189,8 @@ function AdminDashboard({ onNavigate, products, productsStatus, productsError, o
   };
 
   const HOME_CONTENT_FIELDS = {
-    heroTitle: "VISTE TU ESTILO. MARCA LA DIFERENCIA.",
-    heroSubtitle: "Explora calzado, ropa deportiva y accesorios para completar tu estilo.",
+    heroTitle: STORE_CONFIG.homeHeroTitle,
+    heroSubtitle: STORE_CONFIG.homeHeroSubtitle,
     featuredSectionTitle: "Productos destacados",
     newArrivalsSectionTitle: "Novedades",
     saleSectionTitle: "En descuento ahora",

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import discountBanner from "../../../img. baner promocional/Designer (4).png";
 import "./home-promo-carousel.css";
 
 type HomeHeroProps = {
@@ -10,10 +9,9 @@ type HomeHeroProps = {
 };
 
 const HERO_SLIDES = [
-  { src: discountBanner, alt: "Campaña 5% de descuento y envío gratis", label: "Oferta", loader: null },
-  { src: null, alt: "Campaña Puma Nitro: domina la ciudad", label: "Puma", loader: () => import("../../../img. baner promocional/Designer (14).png") },
+  { src: null, alt: "Campaña Puma Nitro", label: "Puma", loader: () => import("../../../img. baner promocional/Designer (14).png") },
   { src: null, alt: "Campaña Adidas Adizero Evo SL", label: "Adidas", loader: () => import("../../../img. baner promocional/Designer (21).png") },
-  { src: null, alt: "Campaña Asics: Move Your World", label: "Asics", loader: () => import("../../../img. baner promocional/Designer (3).png") },
+  { src: null, alt: "Campaña Asics Move Your World", label: "Asics", loader: () => import("../../../img. baner promocional/Designer (3).png") },
 ] as const;
 
 export default function HomeHero({ title, subtitle, onBrowse }: HomeHeroProps) {
