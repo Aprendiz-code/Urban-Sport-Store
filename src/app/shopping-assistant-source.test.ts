@@ -10,17 +10,16 @@ describe('shopping assistant UI contract', () => {
   });
 
   it('shows the required labels and quick actions', () => {
-    expect(assistantSource).toContain('¿Te ayudamos?');
-    expect(assistantSource).toContain('Asistente Urban Sport');
-    expect(assistantSource).toContain('Buscar tenis');
-    expect(assistantSource).toContain('Consultar tallas');
-    expect(assistantSource).toContain('Envíos y pagos');
-    expect(assistantSource).toContain('Cambios y devoluciones');
+    expect(assistantSource).toContain('Abrir chat con un asesor de ventas');
+    expect(assistantSource).toContain('Chat con asesor de ventas');
+    expect(assistantSource).not.toContain('Escríbenos');
+    expect(assistantSource).not.toContain('const QUICK_ACTIONS');
   });
 
   it('uses the exact WhatsApp number and prepared encoded message', () => {
+    expect(assistantSource).toContain('Hablar con un asesor por WhatsApp');
     expect(assistantSource).toContain('https://wa.me/573157760273?text=');
-    expect(assistantSource).toContain('Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra.');
+    expect(assistantSource).toContain('Hola%2C%20estoy%20visitando%20Urban%20Sport%20Store%20y%20me%20gustar%C3%ADa%20recibir%20asesor%C3%ADa%20personalizada%20sobre%20sus%20productos.');
   });
 
   it('implements Escape and focus handling', () => {
@@ -28,9 +27,10 @@ describe('shopping assistant UI contract', () => {
     expect(assistantSource).toContain('triggerRef.current?.focus()');
   });
 
-  it('uses a warm Urban Sport Store greeting', () => {
-    expect(assistantSource).toContain('Soy del equipo comercial de Urban Sport Store');
-    expect(assistantSource).toContain('opción ideal');
+  it('uses the required Urban Sport Store greeting', () => {
+    expect(assistantSource).toContain('¡Hola! 👋 Bienvenido a Urban Sport Store');
+    expect(assistantSource).toContain('Soy parte del equipo de ventas');
+    expect(assistantSource).toContain('¿Qué estás buscando hoy?');
   });
 
   it('expires conversation history after seven minutes of inactivity', () => {
@@ -57,7 +57,17 @@ describe('shopping assistant UI contract', () => {
     expect(assistantSource).toMatch(/\}, \[messages\]\);/);
   });
 
-  it('does not expose Groq secrets in frontend code', () => {
+  it('uses the secure backend endpoint and 1200-character limit', () => {
+    expect(assistantSource).toContain("fetch('/api/chat'");
+    expect(assistantSource).toContain('maxLength={1200}');
+  });
+
+  it('keeps canonical UUID session identifiers without removing hyphens', () => {
+    expect(assistantSource).toContain('const [sessionId, setSessionId] = useState(() => crypto.randomUUID());');
+    expect(assistantSource).toContain('setSessionId(crypto.randomUUID());');
+  });
+
+  it('does not expose provider secrets in frontend code', () => {
     expect(assistantSource).not.toContain('GROQ_API_KEY');
     expect(assistantSource).not.toContain('gsk_');
   });

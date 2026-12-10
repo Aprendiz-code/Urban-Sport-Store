@@ -41,6 +41,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
 
   const handlers: Record<string, () => Promise<{ default: (req: http.IncomingMessage, res: http.ServerResponse) => Promise<unknown> | unknown }>> = {
     '/api/health': () => import('./health.ts'),
+    '/api/chat': () => import('./chat.ts'),
     '/api/categories': () => import('./categories.ts'),
     '/api/products': () => import('./products.ts'),
     '/api/home': () => import('./home.ts'),

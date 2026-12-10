@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MessageCircle, Send, X, ExternalLink, Headset, PackageSearch } from 'lucide-react';
-import { resolveApiBaseUrl } from '../../lib/api-config';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { MessageCircle, Send, X, ExternalLink, PackageSearch, RotateCcw, Minimize2 } from 'lucide-react';
 
-const WHATSAPP_URL = 'https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra.';
+const WHATSAPP_URL = 'https://wa.me/573157760273?text=Hola%2C%20estoy%20visitando%20Urban%20Sport%20Store%20y%20me%20gustar%C3%ADa%20recibir%20asesor%C3%ADa%20personalizada%20sobre%20sus%20productos.';
 const INACTIVITY_LIMIT_MS = 7 * 60 * 1000;
-const INITIAL_ASSISTANT_MESSAGE = '¡Hola! Soy del equipo comercial de Urban Sport Store y qué gusto acompañarte. Cuéntame qué estás buscando y encontramos juntos una opción ideal.';
+const INITIAL_ASSISTANT_MESSAGE = '¡Hola! 👋 Bienvenido a Urban Sport Store. Soy parte del equipo de ventas y estoy aquí para ayudarte a encontrar tus tenis favoritos. ¿Qué estás buscando hoy?';
 
-type AssistantSource = 'groq' | 'catalog' | 'policy' | 'fallback';
+type AssistantSource = 'n8n' | 'catalog' | 'fallback';
 type ChatProduct = {
   id: string;
   name: string;
@@ -29,13 +28,6 @@ type ChatMessage = {
   products?: ChatProduct[];
 };
 
-const QUICK_ACTIONS = [
-  'Buscar tenis',
-  'Consultar tallas',
-  'Envíos y pagos',
-  'Cambios y devoluciones',
-];
-
 function formatCop(value: number) {
   return new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -44,11 +36,36 @@ function formatCop(value: number) {
   }).format(value);
 }
 
+function safeMarkdown(text: string): ReactNode[] {
+  const clean = text.replace(/<[^>]*>/g, '');
+  const pattern = /(!\[([^\]\n]{1,160})\]\((https?:\/\/[^\s)]+)\))|(\[([^\]\n]{1,160})\]\((https?:\/\/[^\s)]+)\))|(\*\*([^*\n]{1,160})\*\*)|(\bhttps?:\/\/[^\s]+)/g;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of clean.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) nodes.push(clean.slice(cursor, index));
+    if (match[1]) {
+      nodes.push(<img key={index} src={match[3]} alt={match[2] || 'Producto'} className="my-2 max-h-64 w-full rounded-md object-contain" loading="lazy" referrerPolicy="no-referrer" />);
+    } else if (match[4]) {
+      nodes.push(<a key={index} href={match[6]} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">{match[5]}</a>);
+    } else if (match[7]) {
+      nodes.push(<strong key={index}>{match[8]}</strong>);
+    } else if (match[9]) {
+      nodes.push(<a key={index} href={match[9]} target="_blank" rel="noopener noreferrer" className="break-all font-bold underline underline-offset-2">{match[9]}</a>);
+    }
+    cursor = index + match[0].length;
+  }
+  if (cursor < clean.length) nodes.push(clean.slice(cursor));
+  return nodes;
+}
+
 export default function ShoppingAssistant() {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([{ role: 'assistant', text: INITIAL_ASSISTANT_MESSAGE }]);
+  const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
+  const [turnstileToken, setTurnstileToken] = useState('');
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -95,6 +112,32 @@ export default function ShoppingAssistant() {
     if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
   }, []);
 
+  useEffect(() => {
+    const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+    if (!open || !siteKey) return;
+    const existing = document.querySelector<HTMLScriptElement>('script[data-urban-turnstile]');
+    const renderWidget = () => {
+      const turnstile = (window as unknown as { turnstile?: { render: (container: string, options: Record<string, unknown>) => unknown } }).turnstile;
+      if (!turnstile) return;
+      turnstile.render('#urban-turnstile', {
+        sitekey: siteKey,
+        callback: (token: string) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
+        size: 'invisible',
+      });
+    };
+    if (existing) {
+      renderWidget();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    script.async = true;
+    script.dataset.urbanTurnstile = 'true';
+    script.onload = renderWidget;
+    document.head.appendChild(script);
+  }, [open]);
+
   const close = () => {
     setOpen(false);
     requestAnimationFrame(() => triggerRef.current?.focus());
@@ -102,47 +145,57 @@ export default function ShoppingAssistant() {
 
   const send = async (text: string) => {
     resetInactivityTimer();
-    const clean = text.replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, 800);
+    const clean = text.replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, 1200);
     if (!clean || loading) return;
 
     setMessages((current) => [...current, { role: 'user', text: clean }]);
     setMessage('');
     setLoading(true);
-
-    const context = messages.slice(-4).map((item) => ({ role: item.role, text: item.text.slice(0, 240) }));
+    const idempotencyKey = `${Date.now()}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 
     try {
-      const base = resolveApiBaseUrl();
-      const response = await fetch(`${base}/assistant/chat`, {
+      const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: clean, context }),
+        body: JSON.stringify({
+          action: 'sendMessage',
+          sessionId,
+          chatInput: clean,
+          idempotencyKey,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        }),
       });
-      const payload = await response.json() as {
-        ok?: boolean;
-        message?: string;
-        source?: AssistantSource;
-        products?: ChatProduct[];
-      };
+      const payload = await response.json() as { ok?: boolean; output?: string; error?: string };
+
+      if (!response.ok || typeof payload.output !== 'string') {
+        throw new Error(payload.error || 'El asistente no está disponible.');
+      }
 
       setMessages((current) => [...current, {
         role: 'assistant',
-        text: typeof payload.message === 'string'
-          ? payload.message.slice(0, 1800)
-          : 'No pude revisar esa consulta ahora mismo, pero estamos aquí para ayudarte. Probemos otra pregunta o exploremos una opción del catálogo; también puedes hablar con el equipo por WhatsApp.',
-        source: payload.source,
-        products: Array.isArray(payload.products) ? payload.products.slice(0, 10) : [],
+        text: (payload.output as string).slice(0, 12000),
+        source: 'n8n',
+        products: [],
       }]);
     } catch {
       setMessages((current) => [...current, {
         role: 'assistant',
-        text: 'Ahora no puedo terminar esa búsqueda, pero el equipo de Urban Sport Store te acompaña. Probemos otra opción o continúa por WhatsApp.',
+        text: 'En este momento no podemos atender tu consulta por el chat. Puedes comunicarte directamente con uno de nuestros asesores por WhatsApp.',
         source: 'fallback',
         products: [],
       }]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const startNewConversation = () => {
+    setSessionId(crypto.randomUUID());
+    setMessages([{ role: 'assistant', text: INITIAL_ASSISTANT_MESSAGE }]);
+    setMessage('');
+    setLoading(false);
+    resetInactivityTimer();
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const submit = (event: FormEvent) => {
@@ -160,14 +213,14 @@ export default function ShoppingAssistant() {
             setOpen(true);
             resetInactivityTimer();
           }}
-          aria-label="¿Te ayudamos? Abrir asistente"
+          aria-label="Abrir chat con un asesor de ventas"
           aria-expanded="false"
           aria-controls="urban-sport-assistant"
-          title="¿Te ayudamos?"
+          title="Chat con un asesor de ventas"
           style={{ right: '12px', bottom: 'max(16px, env(safe-area-inset-bottom))' }}
           className="fixed z-[70] flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-[#bfdbfe] text-[#0b1220] shadow-[0_8px_24px_rgba(30,58,138,.28)] ring-offset-2 transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e3a8a] sm:bottom-5 sm:right-5"
         >
-          <Headset size={22} strokeWidth={2} aria-hidden="true" />
+          <MessageCircle size={22} strokeWidth={2} aria-hidden="true" />
         </button>
       )}
 
@@ -182,40 +235,28 @@ export default function ShoppingAssistant() {
         >
           <header className="flex min-h-16 items-center justify-between border-b border-slate-200 bg-[#0b1220] px-4 text-white">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-blue-200">Urban Sport</p>
-              <h2 id="assistant-title" className="font-display text-lg leading-tight">Asistente Urban Sport</h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-blue-200">Urban Sport Store</p>
+              <h2 id="assistant-title" className="font-display text-lg leading-tight">Chat con asesor de ventas</h2>
             </div>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Cerrar asistente"
-              className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={startNewConversation} aria-label="Iniciar una nueva conversación" title="Nueva conversación" className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                <RotateCcw size={18} aria-hidden="true" />
+              </button>
+              <button type="button" onClick={close} aria-label="Minimizar asistente" title="Minimizar" className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                <Minimize2 size={18} aria-hidden="true" />
+              </button>
+              <button type="button" onClick={close} aria-label="Cerrar asistente" title="Cerrar" className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
           </header>
 
           <div ref={messagesRef} className="flex-1 overflow-y-auto px-3 py-3" aria-live="polite">
-            {messages.length === 1 && (
-              <div className="mb-3 grid grid-cols-2 gap-2">
-                {QUICK_ACTIONS.map((action) => (
-                  <button
-                    key={action}
-                    type="button"
-                    onClick={() => void send(action)}
-                    className="min-h-11 rounded-md border border-blue-200 bg-blue-50 px-2 text-left text-xs font-bold text-[#1e3a8a] hover:border-[#1e3a8a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e3a8a]"
-                  >
-                    {action}
-                  </button>
-                ))}
-              </div>
-            )}
-
             <div className="space-y-3">
               {messages.map((item, index) => (
                 <div key={`${item.role}-${index}`}>
                   <div className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-relaxed ${item.role === 'user' ? 'ml-auto bg-[#1e3a8a] text-white' : 'bg-slate-100 text-slate-800'}`}>
-                    {item.text}
+                    {item.role === 'assistant' ? safeMarkdown(item.text) : item.text}
                   </div>
                   {item.products && item.products.length > 0 && (
                     <div className="mt-2 space-y-2">
@@ -240,24 +281,30 @@ export default function ShoppingAssistant() {
                       ))}
                     </div>
                   )}
-                  {item.role === 'assistant' && (
-                    <a
-                      href={WHATSAPP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-md border border-[#16a34a] px-3 text-sm font-bold text-[#166534] hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16a34a]"
-                    >
-                      <MessageCircle size={17} aria-hidden="true" />
-                      Hablar por WhatsApp
-                    </a>
-                  )}
                 </div>
               ))}
-              {loading && <p className="text-xs font-semibold text-slate-500">Estamos buscando la mejor opción para ti…</p>}
+              {loading && (
+                <p role="status" className="rounded-md bg-blue-50 px-3 py-2 text-xs font-semibold text-[#1e3a8a]">
+                  Estoy revisando las mejores opciones para tu compra... 👟
+                </p>
+              )}
             </div>
           </div>
 
+          <div className="border-t border-slate-200 px-3 pt-2">
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-[#16a34a] text-sm font-bold text-[#166534] hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16a34a]"
+            >
+              <MessageCircle size={17} aria-hidden="true" />
+              Hablar con un asesor por WhatsApp
+            </a>
+          </div>
+
           <form onSubmit={submit} className="border-t border-slate-200 bg-white p-3">
+            <div id="urban-turnstile" aria-hidden="true" />
             <div className="flex gap-2">
               <label htmlFor="assistant-message" className="sr-only">Mensaje para el asistente</label>
               <input
@@ -268,7 +315,7 @@ export default function ShoppingAssistant() {
                   setMessage(event.target.value);
                   resetInactivityTimer();
                 }}
-                maxLength={800}
+                maxLength={1200}
                 placeholder="Ej. Tenis talla 40 por menos de $300.000"
                 className="min-h-11 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1e3a8a] focus:outline-none focus:ring-2 focus:ring-[#bfdbfe]"
               />

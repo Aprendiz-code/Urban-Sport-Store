@@ -15,6 +15,7 @@ import HorizontalProductCarousel from "./components/ProductCarousel";
 const HomeHero = lazy(() => import("./components/HomePromoCarousel"));
 const AdminShippingRates = lazy(() => import("./components/AdminShippingRates"));
 import { STORE_CONFIG } from "./store-config";
+import ShoppingAssistant from "./components/ShoppingAssistant";
 
 import { subscribeToNewsletter } from "../lib/newsletter";
 import { fetchPublicCategories, normalizeCatalogText, productMatchesCatalogSection, resolveProductCategoryName, type CategoryOption } from "../lib/category-service";
@@ -7147,17 +7148,7 @@ export default function App() {
       )}
       {view === "admin" && !authReady && <main role="status" className="min-h-screen pt-32 text-center text-slate-600">Verificando sesión administrativa...</main>}
 
-      {view !== "admin" && (
-        <a
-          href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra."
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Contactar a Urban Sport Store por WhatsApp"
-          className="whatsapp-float fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#bfdbfe] text-[#0b1220] shadow-xl shadow-slate-900/20 transition-transform hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a] sm:h-14 sm:w-14"
-        >
-          <MessageCircle size={24} aria-hidden="true" />
-        </a>
-      )}
+      {view !== "admin" && <ShoppingAssistant />}
 
       {cartOpen && (
         <CartDrawer
