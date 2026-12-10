@@ -14,11 +14,13 @@ import "./components/home-page.css";
 import HorizontalProductCarousel from "./components/ProductCarousel";
 const HomeHero = lazy(() => import("./components/HomePromoCarousel"));
 import TrustSection from "./components/TrustSection";
+import AnalyticsConsentBanner from "./components/AnalyticsConsentBanner";
 const AdminShippingRates = lazy(() => import("./components/AdminShippingRates"));
 import { buildWhatsAppUrl, getConfiguredEmail, getConfiguredHttpUrl, isConfiguredStoreValue, STORE_CONFIG } from "./store-config";
 import ShoppingAssistant from "./components/ShoppingAssistant";
 
 import { subscribeToNewsletter } from "../lib/newsletter";
+import { createAnalyticsEventId, makeCommerceItem, openAnalyticsPreferences, recordVerifiedPurchase, trackCommerceEvent } from "../lib/analytics";
 import { fetchPublicCategories, normalizeCatalogText, productMatchesCatalogSection, resolveProductCategoryName, type CategoryOption } from "../lib/category-service";
 // promoRibbon moved to src/assets/cinta-10.png
 import type { ProductRecord } from "../lib/supabase-store";
@@ -65,7 +67,7 @@ import {
   runSingleFlight,
   submitCheckoutPayment,
 } from '../lib/checkout-quote-flow';
-import { getPaymentReturnDestination, isPaymentReturnPath } from '../lib/payment-return';
+import { getPaymentReturnDestination, getPaymentReturnParameters, isPaymentReturnPath } from '../lib/payment-return';
 import { getPaymentStatusMessage } from '../lib/payment-status-display';
 import { readSavedShippingDestination, saveShippingDestination } from '../lib/shipping-destination-storage';
 import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_TOTAL_IMAGES, normalizeProductSizes, normalizeProductSpecifications, submitAdminProductForm, validateProductForm } from '../lib/admin-product-form';
@@ -2053,6 +2055,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
                   <li><a href={STORE_CONFIG.privacyPolicyPath} onClick={(event) => { event.preventDefault(); onNavigate("privacy"); }} className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Política de privacidad</a></li>
                   <li><button type="button" onClick={() => onNavigate("payments")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Métodos de pago</button></li>
                   <li><button type="button" onClick={() => onNavigate("cookies")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cookies</button></li>
+                  <li><button type="button" onClick={openAnalyticsPreferences} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Preferencias de privacidad</button></li>
                   <li><button type="button" onClick={() => onNavigate("about")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sobre nosotros</button></li>
                   <li><button type="button" onClick={() => onNavigate("faq")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Preguntas frecuentes</button></li>
                   <li><button type="button" onClick={() => onNavigate("sizing")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Guía de tallas</button></li>
@@ -2270,6 +2273,22 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
   const originalPrice = product.originalPrice;
   const hasRealDiscount = typeof originalPrice === "number" && originalPrice > product.price;
   const savings = hasRealDiscount ? (originalPrice ?? 0) - product.price : 0;
+  const viewItemEventIdRef = useRef<string | null>(null);
+  if (!viewItemEventIdRef.current) viewItemEventIdRef.current = createAnalyticsEventId(`view-item-${product.id}`);
+
+  useEffect(() => {
+    const item = makeCommerceItem({
+      id: product.sku || product.id,
+      name: product.name,
+      brand: product.brand,
+      category: product.category,
+      variant: [product.colorName, product.sizes.length === 1 ? product.sizes[0] : null].filter(Boolean).join(" / "),
+      price: product.price,
+      quantity: 1,
+    });
+    if (!item) return;
+    trackCommerceEvent('view_item', { currency: 'COP', value: item.price, items: [item] }, viewItemEventIdRef.current as string);
+  }, [product.id]);
 
   const handleAdd = () => {
     if (product.stock <= 0 || (requiresSize && !selectedSize)) return false;
@@ -2680,6 +2699,34 @@ function CheckoutPage({ cart, catalogProducts, resumedOrder, onNavigate, address
   );
   const quoteCanProceed = quoteSummary.canContinue;
   const checkoutSubtotal = quoteSummary.subtotalCop;
+  const beginCheckoutEventIdRef = useRef<string | null>(null);
+  if (!beginCheckoutEventIdRef.current) beginCheckoutEventIdRef.current = createAnalyticsEventId('begin-checkout');
+
+  useEffect(() => {
+    const items = checkoutCart.flatMap((line) => {
+      const item = makeCommerceItem({
+        id: line.product.sku || line.product.id,
+        name: line.product.name,
+        brand: line.product.brand,
+        category: line.product.category,
+        variant: [line.selectedSize, line.selectedColor].filter(Boolean).join(' / '),
+        price: line.product.price,
+        quantity: line.qty,
+      });
+      return item ? [item] : [];
+    });
+    if (items.length === 0) return;
+    const discount = Math.max(0, (orderAwaitingPayment ?? resumedOrder)?.discountAmount ?? 0);
+    const value = Math.max(0, checkoutSubtotal - discount);
+    const shipping = shippingQuote?.amountCop;
+    trackCommerceEvent('begin_checkout', {
+      currency: 'COP',
+      value,
+      ...(typeof shipping === 'number' ? { shipping } : {}),
+      ...(discount > 0 ? { discount } : {}),
+      items,
+    }, beginCheckoutEventIdRef.current as string);
+  }, [checkoutCart, checkoutSubtotal, orderAwaitingPayment?.discountAmount, resumedOrder?.discountAmount, shippingQuote?.amountCop]);
 
   useEffect(() => {
     setRequoteProposal(null);
@@ -6439,7 +6486,7 @@ export default function App() {
   const [paymentReturnAttempt, setPaymentReturnAttempt] = useState(0);
   const [paymentReturnResult, setPaymentReturnResult] = useState<
     | { state: 'idle' | 'loading' | 'login_required' | 'error'; message: string }
-    | { state: 'verified'; paymentStatus: string; orderStatus: string }
+    | { state: 'verified'; orderId: string; paymentStatus: string; orderStatus: string; reconciliation: string }
   >({ state: 'idle', message: '' });
   const [homeContent, setHomeContent] = useState<HomePageContent>({
     heroTitle: DEFAULT_HERO_TITLE,
@@ -6601,9 +6648,7 @@ export default function App() {
 
   useEffect(() => {
     if (view !== 'payment-return' || !authReady) return;
-    const query = new URLSearchParams(window.location.search);
-    const orderId = query.get('order_id');
-    const transactionId = query.get('id');
+    const { orderId, transactionId } = getPaymentReturnParameters();
     if (!orderId || !transactionId) {
       setPaymentReturnResult({
         state: 'error',
@@ -6626,8 +6671,10 @@ export default function App() {
         if (!active) return;
         setPaymentReturnResult({
           state: 'verified',
+          orderId,
           paymentStatus: result.paymentStatus,
           orderStatus: result.orderStatus,
+          reconciliation: result.reconciliation,
         });
       })
       .catch(() => {
@@ -6639,6 +6686,24 @@ export default function App() {
       });
     return () => { active = false; };
   }, [authReady, authUser?.id, paymentReturnAttempt, view]);
+
+  useEffect(() => {
+    if (view !== 'payment-return' || paymentReturnResult.state !== 'verified'
+      || paymentReturnResult.paymentStatus !== 'paid' || paymentReturnResult.reconciliation !== 'applied') return;
+    let active = true;
+    void getMyOrder(paymentReturnResult.orderId)
+      .then((order) => {
+        if (!active) return;
+        recordVerifiedPurchase(order, {
+          paymentStatus: paymentReturnResult.paymentStatus,
+          reconciliation: paymentReturnResult.reconciliation,
+        });
+      })
+      .catch(() => {
+        // Analytics is best-effort and must not affect the verified payment UI.
+      });
+    return () => { active = false; };
+  }, [paymentReturnResult, view]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -6949,6 +7014,22 @@ export default function App() {
       }
       return [...prev, { product: p, qty: 1, selectedSize: size, selectedColor: color }];
     });
+    const item = makeCommerceItem({
+      id: p.sku || p.id,
+      name: p.name,
+      brand: p.brand,
+      category: p.category,
+      variant: [size, color].filter(Boolean).join(" / "),
+      price: p.price,
+      quantity: 1,
+    });
+    if (item) {
+      trackCommerceEvent('add_to_cart', {
+        currency: 'COP',
+        value: item.price,
+        items: [item],
+      });
+    }
     setCartOpen(true);
   };
 
@@ -7191,6 +7272,7 @@ export default function App() {
       )}
 
       <Toaster />
+      <AnalyticsConsentBanner />
       {/* Mobile bottom nav removed for web-style layout */}
     </div>
   );

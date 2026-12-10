@@ -8,9 +8,10 @@ const LEGAL_CONTENT: Record<LegalKind, { title: string; eyebrow: string; paragra
     title: "Política de privacidad",
     eyebrow: "Tus datos",
     paragraphs: [
-      "En cumplimiento de la Ley 1581 de 2012, Urban Sport Store trata los datos personales para gestionar pedidos, responder solicitudes y, cuando existe autorización expresa, enviar comunicaciones del newsletter.",
+      "Este borrador considera como referencia de revisión la Ley 1581 de 2012; el tratamiento descrito y su publicación requieren validación del comercio y asesoría legal, y este texto no certifica cumplimiento normativo.",
+      "La medición opcional del sitio se ofrece por separado del newsletter: Analítica habilita Google Analytics 4 y Marketing habilita Meta Pixel. Estas etiquetas reciben eventos de producto y compra con datos comerciales de artículos, sin nombres, correos, teléfonos ni direcciones. La elección se puede cambiar desde Preferencias de privacidad en el pie de página.",
       "Como titular puedes conocer, actualizar y rectificar tus datos, solicitar prueba de la autorización, conocer el uso dado, presentar consultas o reclamos y solicitar la revocatoria o supresión cuando proceda.",
-      "Para ejercer estos derechos, utiliza los canales de contacto publicados en esta tienda. La información del responsable y el procedimiento detallado deben ser revisados por el comercio antes de publicar esta política.",
+      "Para ejercer estos derechos, utiliza los canales de contacto publicados en esta tienda. La información del responsable, los proveedores, el alcance del tratamiento y el procedimiento detallado deben ser revisados por el comercio y su asesoría legal antes de publicar esta política; este borrador no certifica cumplimiento legal.",
     ],
   },
   terms: {
@@ -48,7 +49,9 @@ const LEGAL_CONTENT: Record<LegalKind, { title: string; eyebrow: string; paragra
     eyebrow: "Preferencias de navegacion",
     paragraphs: [
       "Esta tienda puede utilizar tecnologias esenciales para mantener la sesion, el carrito y preferencias tecnicas necesarias para operar.",
-      "Antes de habilitar nuevas categorias no esenciales, Urban Sport Store debe informar el alcance y solicitar el consentimiento correspondiente.",
+      "Las categorias opcionales son Analitica (Google Analytics 4) y Marketing (Meta Pixel); empiezan desactivadas, se eligen por separado y no dependen del consentimiento del newsletter. Sin una eleccion no se descargan sus etiquetas ni se envian eventos a esos proveedores.",
+      "Al retirar una eleccion se bloquean los eventos futuros y se solicita la revocacion disponible en cada proveedor. Una etiqueta ya descargada puede permanecer en memoria y las cookies de terceros ya creadas pueden continuar hasta que expiren; esta tienda no las elimina directamente.",
+      "Este texto es un borrador para revision del comercio y asesoria legal y no afirma cumplimiento normativo automatico.",
     ],
   },
   payments: {

@@ -21,4 +21,24 @@ describe('generic payment return', () => {
     expect(getPaymentReturnDestination(true)).toBe('account');
     expect(getPaymentReturnDestination(false)).toBe('login');
   });
+
+  it('captures Wompi return identifiers in memory and removes them from the browser URL', async () => {
+    vi.resetModules();
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: {
+        pathname: '/checkout/return',
+        search: '?order_id=order-private&id=transaction-private',
+        hash: '#provider-fragment',
+      },
+      history: { state: { source: 'test' }, replaceState },
+    });
+
+    const paymentReturn = await import('../payment-return');
+    expect(paymentReturn.getPaymentReturnParameters()).toEqual({
+      orderId: 'order-private',
+      transactionId: 'transaction-private',
+    });
+    expect(replaceState).toHaveBeenCalledWith({ source: 'test' }, '', '/checkout/return');
+  });
 });
