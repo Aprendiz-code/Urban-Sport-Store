@@ -8,7 +8,7 @@ describe('home trust content', () => {
     const html = renderToStaticMarkup(createElement(TrustSection, { onNavigate: vi.fn() }));
 
     expect(html).toContain('Confianza en cada paso');
-    expect(html).toContain('Envíos nacionales');
+    expect(html).toContain('Envíos y cotizaciones');
     expect(html).toContain('Cambios y devoluciones');
     expect(html).toContain('Método de pago');
     expect(html).toContain('Originales garantizados');

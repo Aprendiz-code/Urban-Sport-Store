@@ -23,7 +23,7 @@ export default function TrustSection({ onNavigate }: TrustSectionProps) {
           <article id="shipping-policy" className="home-value-card scroll-mt-[13rem] sm:scroll-mt-[8rem]">
             <div className="home-value-card__icon"><Truck size={20} aria-hidden="true" /></div>
             <p className="home-value-card__eyebrow">Cotización previa</p>
-            <h3>Envíos nacionales</h3>
+            <h3>Envíos y cotizaciones</h3>
             <p>Consulta cobertura, tarifa y plazo estimado en el carrito o checkout. El valor final se confirma antes de pagar.</p>
             <button type="button" className="home-value-card__link" onClick={() => onNavigate("shipping")}>Ver información de envío <ArrowRight size={15} aria-hidden="true" /></button>
           </article>

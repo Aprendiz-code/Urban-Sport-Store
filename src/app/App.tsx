@@ -2443,7 +2443,7 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
         <div>
           <h2 className="mb-3 text-xl font-bold text-slate-900">Compra con tranquilidad</h2>
           <ul className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            <li className="flex items-start gap-2"><Truck size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Envíos a toda Colombia.</span></li>
+            <li className="flex items-start gap-2"><Truck size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Consulta la cobertura de tu municipio en el cotizador.</span></li>
             <li className="flex items-start gap-2"><DollarSign size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Pago en línea mediante {STORE_CONFIG.paymentProvider}.</span></li>
             <li className="flex items-start gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de 30 días, sujeto a condiciones.</span></li>
           </ul>

@@ -1,3 +1,5 @@
+import shippingTariffs from "../../tarifas-envio.json" with { type: "json" };
+
 export const STORE_CONFIG = {
   brand: "UrbanSport Store",
   privacyPolicyPath: "/politica-de-privacidad",
@@ -20,13 +22,27 @@ export const STORE_CONFIG = {
     instagramUrl: "TODO_INSTAGRAM_URL",
     otherSocialUrls: [] as string[],
   },
+  shipping: {
+    freeShippingEnabled: false,
+    freeShippingThresholdCop: null as number | null,
+    contraDeliveryEnabled: false,
+    contraDeliveryCoverage: "TODO_CONTRA_DELIVERY_COVERAGE",
+    returnFreightPayer: "TODO_RETURN_FREIGHT_PAYER",
+    defectOrSellerErrorException: "TODO_RETURN_EXCEPTION_POLICY",
+  },
   changesWindowDays: 30,
   paymentProvider: "Wompi",
+  activePaymentMethods: ["Wompi"] as const,
   originalProductGuarantee: {
     sourcingDescription: "TODO_PRODUCT_ORIGIN",
     doubtResolution: "TODO_ORIGINALITY_REMEDY",
   },
 } as const;
+
+export const SHIPPING_RATE_STARTS = Object.entries(shippingTariffs.weightBands[0].rates)
+  .map(([zone, rateCop]) => ({ zone, rateCop }));
+
+export const SHIPPING_ESTIMATED_DELIVERY_DAYS = shippingTariffs.estimatedDeliveryDays;
 
 export function isConfiguredStoreValue(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && !/^TODO_/i.test(value.trim());
