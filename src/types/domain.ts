@@ -41,8 +41,29 @@ export type ProductCatalogSection =
   | 'Relojes'
   | 'Gafas';
 
+export interface ProductColor {
+  id?: string;
+  productId?: string;
+  name: string;
+  hex: string;
+  hex2?: string | null;
+  image?: string | null;
+  images?: string[];
+  isDefault?: boolean;
+  sortOrder?: number;
+  price?: number;
+  originalPrice?: number;
+  discount?: number;
+  stock?: number;
+  sku?: string;
+  sizes?: string[];
+  isActive?: boolean;
+}
+
 export interface Product {
   id: string;
+  modelId?: string | null;
+  selectedColorVariantId?: string | null;
   name: string;
   brand: string;
   price: number;
@@ -59,8 +80,13 @@ export interface Product {
   stock: number;
   sku: string;
   description: string;
-  colors: Array<{ name: string; hex: string }>;
+  colors: ProductColor[];
   sizes: string[];
+  colorName?: string | null;
+  colorHex?: string | null;
+  colorHex2?: string | null;
+  isDefaultColor?: boolean;
+  modelSortOrder?: number;
   images?: string[];
   gender?: 'Hombre' | 'Mujer' | 'Unisex';
   isNew?: boolean;

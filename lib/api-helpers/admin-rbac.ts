@@ -46,7 +46,6 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     'content.read', 'content.write',
     'promotions.read', 'promotions.write',
     'customers.read', 'reports.read', 'audit.read',
-    'settings.manage',
   ]),
   CATALOG_MANAGER: new Set([
     'admin.access',

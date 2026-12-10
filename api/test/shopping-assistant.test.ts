@@ -21,7 +21,10 @@ afterEach(() => vi.restoreAllMocks());
 describe('shopping assistant deterministic logic', () => {
   it('answers questions about the website sections', () => {
     expect(getSiteKnowledgeAnswer('¿Qué contiene la página?')?.message).toContain('inicio');
-    expect(getSiteKnowledgeAnswer('¿Cuáles medios de pago hay?')?.message).toContain('PSE');
+    const paymentAnswer = getSiteKnowledgeAnswer('¿Cuáles medios de pago hay?')?.message ?? '';
+    expect(paymentAnswer).toContain('checkout');
+    expect(paymentAnswer).not.toContain('PSE');
+    expect(paymentAnswer).not.toContain('contra entrega');
   });
 
   it('answers general questions with the Urban Sport seller voice', () => {

@@ -200,7 +200,7 @@ export function getSiteKnowledgeAnswer(message: string): { message: string; need
 
   if (/checkout|pasarela|pago seguro|wompi|contra entrega|medios? de pago|metodos? de pago|colegio|tarjeta|pse|nequi|daviplata|bancolombia/.test(normalized)) {
     return {
-      message: 'La página muestra métodos como tarjetas Visa, Mastercard y American Express, PSE, Nequi, Daviplata, transferencia Bancolombia y pago contra entrega. El sitio puede mostrar opciones oficiales antes de pagar, pero no puedo solicitar datos de tarjeta ni confirmar una compra desde el chat.',
+      message: 'El pago en línea se confirma en el checkout. Las opciones exactas se muestran antes de pagar. Nunca compartas datos de tarjeta aquí.',
       needsWhatsApp: true,
     };
   }
@@ -320,12 +320,12 @@ export function getPolicyAnswer(message: string): { message: string; needsWhatsA
 
 export function buildCatalogMessage(products: AssistantProduct[], message: string) {
   if (products.length === 0) {
-    return `${STORE_VOICE} y ahora mismo no encontré una coincidencia exacta en el catálogo activo. Ajustemos el presupuesto, la talla, el color o la categoría; así podremos encontrar una opción que te quede mejor. Si prefieres, te conecto con un asesor por WhatsApp.`;
+    return `${STORE_VOICE}. No encontré una coincidencia exacta en el catálogo activo. Ajustemos el presupuesto, la talla, el color o la categoría; así podremos encontrar una opción que te quede mejor. Si prefieres, te conecto con un asesor por WhatsApp.`;
   }
 
   const intent = detectStructuredIntent(message);
   const prefix = intent.size
-    ? `Con gusto te muestro estas opciones que incluyen talla ${intent.size}:`
+    ? `Estas opciones tienen la talla ${intent.size} listada en el catálogo; esto no confirma existencias por variante:`
     : intent.color
       ? `Estas opciones incluyen el color solicitado:`
       : intent.budget
@@ -333,7 +333,7 @@ export function buildCatalogMessage(products: AssistantProduct[], message: strin
         : 'Estas son las opciones más relevantes del catálogo:';
   const details = products.map((product) => {
     const colors = product.colors.length ? `; colores: ${product.colors.join(', ')}` : '';
-    const sizes = product.sizes.length ? `; tallas: ${product.sizes.join(', ')}` : '';
+    const sizes = product.sizes.length ? `; tallas listadas: ${product.sizes.join(', ')}` : '';
     const specs = product.specifications.length ? `; ${product.specifications.map((spec) => `${spec.name}: ${spec.value}`).join('; ')}` : '';
     const description = product.description ? ` — ${product.description}` : '';
     return `• ${product.name} — ${formatCop(product.price)}${description}${colors}${sizes}${specs}`;

@@ -66,12 +66,13 @@ export function productForColor(product: Product, colorId?: string): Product {
   const images = ownImage
     ? ownImages
     : (ownImages.length ? ownImages.slice(1) : (product.images ?? []));
+  const variantProductId = color.productId ?? color.id ?? product.id;
 
   return {
     ...product,
-    id: color.productId,
+    id: variantProductId,
     modelId: product.modelId ?? product.id,
-    selectedColorVariantId: color.productId,
+    selectedColorVariantId: variantProductId,
     colorHex: color.hex,
     colorHex2: color.hex2 ?? null,
     colorName: color.name,
@@ -79,11 +80,11 @@ export function productForColor(product: Product, colorId?: string): Product {
     modelSortOrder: color.sortOrder ?? 0,
     image,
     images,
-    price: color.price,
+    price: color.price ?? product.price,
     originalPrice: color.originalPrice,
     discount: color.discount,
-    stock: color.stock,
-    sku: color.sku,
-    sizes: color.sizes,
+    stock: color.stock ?? product.stock,
+    sku: color.sku ?? product.sku,
+    sizes: color.sizes ?? product.sizes,
   };
 }
