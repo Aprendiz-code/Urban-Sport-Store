@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { MessageCircle, Send, X, ExternalLink, PackageSearch, RotateCcw, Minimize2 } from 'lucide-react';
+import { buildWhatsAppUrl, STORE_CONFIG } from '../store-config';
 
-const WHATSAPP_URL = 'https://wa.me/573157760273?text=Hola%2C%20estoy%20visitando%20Urban%20Sport%20Store%20y%20me%20gustar%C3%ADa%20recibir%20asesor%C3%ADa%20personalizada%20sobre%20sus%20productos.';
+const WHATSAPP_URL = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, 'la página actual');
 const INACTIVITY_LIMIT_MS = 7 * 60 * 1000;
 const INITIAL_ASSISTANT_MESSAGE = '¡Hola! 👋 Bienvenido a Urban Sport Store. Soy parte del equipo de ventas y estoy aquí para ayudarte a encontrar tus tenis favoritos. ¿Qué estás buscando hoy?';
 
@@ -180,7 +181,9 @@ export default function ShoppingAssistant() {
     } catch {
       setMessages((current) => [...current, {
         role: 'assistant',
-        text: 'En este momento no podemos atender tu consulta por el chat. Puedes comunicarte directamente con uno de nuestros asesores por WhatsApp.',
+        text: WHATSAPP_URL
+          ? 'En este momento no podemos atender tu consulta por el chat. Puedes comunicarte directamente con uno de nuestros asesores por WhatsApp.'
+          : 'En este momento no podemos atender tu consulta por el chat. Intenta nuevamente más tarde.',
         source: 'fallback',
         products: [],
       }]);
@@ -291,17 +294,24 @@ export default function ShoppingAssistant() {
             </div>
           </div>
 
-          <div className="border-t border-slate-200 px-3 pt-2">
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-[#16a34a] text-sm font-bold text-[#166534] hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16a34a]"
-            >
-              <MessageCircle size={17} aria-hidden="true" />
-              Hablar con un asesor por WhatsApp
-            </a>
-          </div>
+          {WHATSAPP_URL && (
+            <div className="border-t border-slate-200 px-3 pt-2">
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => {
+                  const pageTitle = document.querySelector<HTMLElement>('#main-content h1, main h1')?.textContent?.trim() || document.title || 'la tienda';
+                  const contextualHref = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, pageTitle);
+                  if (contextualHref) event.currentTarget.href = contextualHref;
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#16a34a] text-sm font-bold text-[#166534] hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16a34a]"
+              >
+                <MessageCircle size={17} aria-hidden="true" />
+                Hablar con un asesor por WhatsApp
+              </a>
+            </div>
+          )}
 
           <form onSubmit={submit} className="border-t border-slate-200 bg-white p-3">
             <div id="urban-turnstile" aria-hidden="true" />

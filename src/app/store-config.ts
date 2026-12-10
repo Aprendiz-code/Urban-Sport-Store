@@ -10,6 +10,16 @@ export const STORE_CONFIG = {
   homeTitle: "Zapatillas Nike, Adidas y New Balance Originales en Colombia | Urban Sport Store",
   homeDescription: "Compra zapatillas y ropa deportiva originales. Consulta el costo y plazo de envío antes de pagar y conoce nuestras condiciones de cambios.",
   newsletterDisabledMessage: "La suscripción no está disponible temporalmente. Intenta más tarde.",
+  contact: {
+    legalName: "TODO_LEGAL_NAME",
+    taxId: "TODO_NIT",
+    address: "TODO_ADDRESS",
+    email: "TODO_EMAIL",
+    whatsapp: "TODO_WHATSAPP",
+    businessHours: "TODO_BUSINESS_HOURS",
+    instagramUrl: "TODO_INSTAGRAM_URL",
+    otherSocialUrls: [] as string[],
+  },
   changesWindowDays: 30,
   paymentProvider: "Wompi",
   originalProductGuarantee: {
@@ -20,4 +30,29 @@ export const STORE_CONFIG = {
 
 export function isConfiguredStoreValue(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && !/^TODO_/i.test(value.trim());
+}
+
+export function getConfiguredEmail(value: string): string | null {
+  return isConfiguredStoreValue(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+    ? value.trim()
+    : null;
+}
+
+export function getConfiguredHttpUrl(value: string): string | null {
+  if (!isConfiguredStoreValue(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildWhatsAppUrl(phone: string, context: string): string | null {
+  if (!isConfiguredStoreValue(phone)) return null;
+  const phoneDigits = phone.replace(/\D/g, "");
+  if (!/^57\d{10}$/.test(phoneDigits)) return null;
+
+  const safeContext = context.replace(/\s+/g, " ").trim().slice(0, 160) || "la tienda";
+  return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Hola, quiero información sobre ${safeContext}`)}`;
 }

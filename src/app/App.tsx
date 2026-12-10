@@ -15,7 +15,7 @@ import HorizontalProductCarousel from "./components/ProductCarousel";
 const HomeHero = lazy(() => import("./components/HomePromoCarousel"));
 import TrustSection from "./components/TrustSection";
 const AdminShippingRates = lazy(() => import("./components/AdminShippingRates"));
-import { STORE_CONFIG } from "./store-config";
+import { buildWhatsAppUrl, getConfiguredEmail, getConfiguredHttpUrl, isConfiguredStoreValue, STORE_CONFIG } from "./store-config";
 import ShoppingAssistant from "./components/ShoppingAssistant";
 
 import { subscribeToNewsletter } from "../lib/newsletter";
@@ -77,7 +77,6 @@ const LegalPage = lazy(() => import('./components/LegalPage'));
 import Toaster from './components/LazyToaster';
 import { toast } from '../lib/lazyToast';
 import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainProduct, ShippingDestination } from '../types/domain';
-import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
 import nikeLogo from "../../logos marca/logo nike.webp";
 import adidasLogo from "../../logos marca/logo adidas.webp";
 import newBalanceLogo from "../../logos marca/logo new balance.webp";
@@ -157,6 +156,32 @@ function getInitialAdminSection(): string | undefined {
 type Category = string;
 type Product = DomainProduct;
 type AdminProductImageSelection = { id: string; src: string; permanentUrl?: string; file?: File; previewUrl?: string };
+
+function WhatsAppFloatingButton() {
+  const href = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la página actual");
+  if (!href) return null;
+
+  return (
+    <a
+      className="whatsapp-float"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Consultar por WhatsApp sobre la página actual"
+      title="Consultar por WhatsApp"
+      onClick={(event) => {
+        const pageTitle = document.querySelector<HTMLElement>("#main-content h1, main h1")?.textContent?.trim()
+          || document.title
+          || "la tienda";
+        const contextualHref = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, pageTitle);
+        if (contextualHref) event.currentTarget.href = contextualHref;
+      }}
+    >
+      <MessageCircle size={23} aria-hidden="true" />
+      <span className="sr-only">Abrir conversación en WhatsApp</span>
+    </a>
+  );
+}
 
 const HOME_NAV_CATEGORIES = [
   { name: "Tenis Hombre", filterCategory: "Tenis Hombre" },
@@ -1132,7 +1157,9 @@ function Navbar({ cart, onNavigate, onCartOpen, isLoggedIn, isAdmin, profileRole
                   ))}
                   <button type="button" onClick={() => { setMobileMenuOpen(false); onNavigate("account"); }} className="mt-2 flex min-h-12 w-full items-center gap-3 border-t border-slate-100 px-4 pt-3 text-left text-sm font-bold text-slate-800"><UserRound size={18} /> Mi cuenta</button>
                   <button type="button" onClick={() => { setMobileMenuOpen(false); onCartOpen(); }} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-bold text-slate-800"><ShoppingCart size={18} /> Carrito ({cartCount})</button>
-                  <a href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra." target="_blank" rel="noreferrer" onClick={() => setMobileMenuOpen(false)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-bold text-emerald-700"><MessageCircle size={18} /> WhatsApp</a>
+                  {buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la tienda") && (
+                    <a href={buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la tienda")!} target="_blank" rel="noreferrer" onClick={() => setMobileMenuOpen(false)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-bold text-emerald-700"><MessageCircle size={18} /> WhatsApp</a>
+                  )}
                 </nav>
               </aside>
             </>
@@ -1665,6 +1692,12 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
   const hasRealDiscounts = onSale.some((product) => typeof product.originalPrice === "number" && product.originalPrice > product.price);
   const orderedBrands = BRAND_ORDER.map((key) => BRAND_LOGOS[key]);
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL?.trim() || STORE_CONFIG.privacyPolicyPath;
+  const configuredContactEmail = getConfiguredEmail(STORE_CONFIG.contact.email);
+  const configuredContactWhatsApp = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, "la tienda");
+  const configuredInstagramUrl = getConfiguredHttpUrl(STORE_CONFIG.contact.instagramUrl);
+  const configuredOtherSocialUrls = STORE_CONFIG.contact.otherSocialUrls
+    .map(getConfiguredHttpUrl)
+    .filter((url): url is string => url !== null);
   const newsletterAvailable = content.newsletterEnabled === true && (!import.meta.env.DEV || Boolean(import.meta.env.VITE_API_URL?.trim()));
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterLoading, setNewsletterLoading] = useState(false);
@@ -1951,19 +1984,28 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
                 </span>
               </a>
               <p>Moda deportiva para entrenar, moverte y vestir con estilo.</p>
-              <a href="mailto:Urbansportstore@outlook.com" className="mt-3 inline-flex min-h-10 items-center text-xs text-slate-400 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                Urbansportstore@outlook.com
-              </a>
+              <address className="mt-3 space-y-1 not-italic text-xs leading-relaxed text-slate-400">
+                {isConfiguredStoreValue(STORE_CONFIG.contact.legalName) && <p>Razón social: {STORE_CONFIG.contact.legalName}</p>}
+                {isConfiguredStoreValue(STORE_CONFIG.contact.taxId) && <p>NIT: {STORE_CONFIG.contact.taxId}</p>}
+                {isConfiguredStoreValue(STORE_CONFIG.contact.address) && <p>Dirección: {STORE_CONFIG.contact.address}</p>}
+                {isConfiguredStoreValue(STORE_CONFIG.contact.businessHours) && <p>Horario: {STORE_CONFIG.contact.businessHours}</p>}
+              </address>
+              {configuredContactEmail && (
+                <a href={`mailto:${configuredContactEmail}`} className="mt-2 inline-flex min-h-10 items-center text-xs text-slate-400 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  {configuredContactEmail}
+                </a>
+              )}
               <div className="home-footer__socials" aria-label="Redes sociales">
-                <a className="home-footer__social" href="https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra." target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp" title="WhatsApp">
+                {configuredContactWhatsApp && <a className="home-footer__social" href={configuredContactWhatsApp} target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp" title="WhatsApp">
                   <span className="home-footer__whatsapp-icon" aria-hidden="true">
                     <MessageCircle size={27} strokeWidth={2} />
                     <Phone size={12} strokeWidth={2.5} />
                   </span>
-                </a>
-                <a className="home-footer__social" href="https://www.instagram.com/urbansportstore2026/" target="_blank" rel="noreferrer" aria-label="Visitar Instagram de Urban Sport Store" title="Instagram">
+                </a>}
+                {configuredInstagramUrl && <a className="home-footer__social" href={configuredInstagramUrl} target="_blank" rel="noreferrer" aria-label="Visitar Instagram de Urban Sport Store" title="Instagram">
                   <Instagram size={25} strokeWidth={2} aria-hidden="true" />
-                </a>
+                </a>}
+                {configuredOtherSocialUrls.map((url, index) => <a key={url} className="home-footer__social" href={url} target="_blank" rel="noreferrer" aria-label={`Visitar red social ${index + 1}`}>Red {index + 1}</a>)}
               </div>
             </div>
             <nav className="home-footer__links" aria-label="Navegación del pie de página">
@@ -1983,10 +2025,10 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
                 <p className="mb-3 text-xs font-bold uppercase tracking-widest text-white">Ayuda</p>
                 <ul className="space-y-2">
                   <li><button type="button" onClick={() => onNavigate("contact")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Contacto</button></li>
-                  <li><a href="#shipping-policy" className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Envíos</a></li>
-                  <li><a href="#returns-policy" className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cambios y devoluciones</a></li>
-                  <li><button type="button" onClick={() => onNavigate("terms")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Términos y condiciones</button></li>
-                  <li><button type="button" onClick={() => onNavigate("privacy")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Política de privacidad</button></li>
+                  <li><a href={STORE_CONFIG.shippingPath} onClick={(event) => { event.preventDefault(); onNavigate("shipping"); }} className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Envíos</a></li>
+                  <li><a href={STORE_CONFIG.returnsPath} onClick={(event) => { event.preventDefault(); onNavigate("returns"); }} className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cambios y devoluciones</a></li>
+                  <li><a href={STORE_CONFIG.termsPath} onClick={(event) => { event.preventDefault(); onNavigate("terms"); }} className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Términos y condiciones</a></li>
+                  <li><a href={STORE_CONFIG.privacyPolicyPath} onClick={(event) => { event.preventDefault(); onNavigate("privacy"); }} className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Política de privacidad</a></li>
                   <li><button type="button" onClick={() => onNavigate("payments")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Métodos de pago</button></li>
                   <li><button type="button" onClick={() => onNavigate("cookies")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cookies</button></li>
                   <li><button type="button" onClick={() => onNavigate("about")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sobre nosotros</button></li>
@@ -1994,11 +2036,9 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
                   <li><button type="button" onClick={() => onNavigate("sizing")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Guía de tallas</button></li>
                 </ul>
                 <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-200">Medios de pago disponibles</p>
-                  <div className="mt-3 overflow-hidden rounded-lg bg-slate-950/60 p-2">
-                    <img src={paymentMethodsImage} alt="Métodos disponibles: tarjetas Visa, Mastercard y American Express, PSE, Nequi, Daviplata, transferencia Bancolombia, pago en efectivo en corresponsales y compra ahora y paga después" className="block h-auto w-full object-contain" />
-                  </div>
-                  <p className="mt-3 text-[11px] leading-relaxed text-slate-400">También puedes pagar contra entrega.</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-200">Pago en línea</p>
+                  <p className="mt-3 text-sm font-semibold text-slate-300">{STORE_CONFIG.paymentProvider}</p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">Las opciones disponibles se confirman en el checkout de pago.</p>
                 </div>
               </div>
             </nav>
@@ -2404,7 +2444,7 @@ function ProductDetailPage({ product, products, onBack, onAddToCart, onNavigate,
           <h2 className="mb-3 text-xl font-bold text-slate-900">Compra con tranquilidad</h2>
           <ul className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             <li className="flex items-start gap-2"><Truck size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Envíos a toda Colombia.</span></li>
-            <li className="flex items-start gap-2"><DollarSign size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Pago contra entrega disponible según cobertura y pedido.</span></li>
+            <li className="flex items-start gap-2"><DollarSign size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Pago en línea mediante {STORE_CONFIG.paymentProvider}.</span></li>
             <li className="flex items-start gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0 text-[#1e3a8a]" /><span>Cambios dentro de 30 días, sujeto a condiciones.</span></li>
           </ul>
         </div>
@@ -6205,7 +6245,7 @@ export default function App() {
       returns: "Conoce el proceso de cambios y devoluciones dentro de los primeros 30 días con Urban Sport Store.",
       contact: "Contacta a Urban Sport Store por WhatsApp o correo para pedidos, soporte y seguimiento.",
       cookies: "Conoce cómo Urban Sport Store utiliza tecnologías esenciales para el carrito, la sesión y las preferencias.",
-      payments: "Consulta los métodos disponibles en el checkout y las condiciones del pago contra entrega.",
+      payments: `Consulta los métodos disponibles en el checkout de ${STORE_CONFIG.paymentProvider}.`,
       about: "Conoce Urban Sport Store y su enfoque en zapatillas, ropa deportiva y accesorios en Colombia.",
       faq: "Resuelve dudas sobre tallas, envíos, cambios y atención al cliente en Urban Sport Store.",
       sizing: "Consulta la guía de tallas y las recomendaciones para confirmar tu talla con Urban Sport Store.",
@@ -7112,6 +7152,7 @@ export default function App() {
       )}
       {view === "admin" && !authReady && <main role="status" className="min-h-screen pt-32 text-center text-slate-600">Verificando sesión administrativa...</main>}
 
+      {view !== "admin" && <WhatsAppFloatingButton />}
       {view !== "admin" && <ShoppingAssistant />}
 
       {cartOpen && (

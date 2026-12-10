@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const appSource = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('./components/ShoppingAssistant.tsx', import.meta.url), 'utf8');
+const storeConfigSource = readFileSync(new URL('./store-config.ts', import.meta.url), 'utf8');
 
 describe('shopping assistant UI contract', () => {
   it('mounts the assistant once in App', () => {
@@ -16,10 +17,11 @@ describe('shopping assistant UI contract', () => {
     expect(assistantSource).not.toContain('const QUICK_ACTIONS');
   });
 
-  it('uses the exact WhatsApp number and prepared encoded message', () => {
+  it('builds the WhatsApp message from configured contact data and current page', () => {
     expect(assistantSource).toContain('Hablar con un asesor por WhatsApp');
-    expect(assistantSource).toContain('https://wa.me/573157760273?text=');
-    expect(assistantSource).toContain('Hola%2C%20estoy%20visitando%20Urban%20Sport%20Store%20y%20me%20gustar%C3%ADa%20recibir%20asesor%C3%ADa%20personalizada%20sobre%20sus%20productos.');
+    expect(assistantSource).toContain("buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, 'la página actual')");
+    expect(storeConfigSource).toContain('Hola, quiero información sobre ${safeContext}');
+    expect(assistantSource).not.toContain('573157760273');
   });
 
   it('implements Escape and focus handling', () => {
