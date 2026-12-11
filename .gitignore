@@ -78,3 +78,4 @@ supabase-staging/supabase/.snapshots/
 *.ppk
 scripts/dev-api-runner.js
 /secrets/
+supa.json
