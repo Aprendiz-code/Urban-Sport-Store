@@ -149,7 +149,7 @@ try {
 
 ### La Solución Requerida
 1. **Agregar DATABASE_URL a Vercel Production**
-   - URL: `postgresql://postgres:UrbanSportStore2024Production@vgfvjmpaftiufykejagk.pooler.supabase.co:6543/postgres?sslmode=require`
+   - URL: `postgresql://postgres:<PASSWORD>@vgfvjmpaftiufykejagk.pooler.supabase.co:6543/postgres?sslmode=require`
    - Nota: Usar **pooler** (puerto 6543) no conexión directa (puerto 5432)
    - Razón: Serverless requiere connection pooling
    
@@ -170,7 +170,7 @@ try {
 cd api
 # Método 1: Dashboard - https://vercel.com/.../settings/environment-variables
 #   - Agregar variable: DATABASE_URL
-#   - Valor: postgresql://postgres:...@pooler.supabase.co:6543/...
+#   - Valor: postgresql://postgres:<PASSWORD>@pooler.supabase.co:6543/...
 #   - Ambiente: Production
 
 # Método 2: CLI (si es posible)
