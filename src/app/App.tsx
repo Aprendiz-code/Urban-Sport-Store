@@ -1806,23 +1806,31 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, onExplore, 
           <div className="home-shell">
             <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#1e3a8a]">Marcas disponibles</p>
             <h2 id="home-brands-title" className="sr-only">Marcas disponibles en Urban Sport Store</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {orderedBrands.map((brand) => (
+            <HorizontalProductCarousel
+              autoScroll
+              continuous
+              showControls={false}
+              gap="md"
+              className="home-brands-carousel"
+            >
+              {[0, 1].flatMap((loop) => orderedBrands.map((brand) => (
                 <div
-                  key={brand.name}
-                  className="flex min-h-20 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+                  key={`${loop}-${brand.name}`}
+                  className="flex min-h-28 shrink-0 snap-center items-center justify-center bg-transparent px-4 py-3 w-[calc(50%-6px)] sm:w-[calc(33.333%-9px)] md:w-[calc(25%-12px)] lg:w-[calc(20%-13px)]"
                   title={brand.name}
+                  aria-label={loop === 0 ? `Marca ${brand.name}` : undefined}
+                  aria-hidden={loop === 1 ? true : undefined}
                 >
                   <img
                     src={brand.src}
-                    alt={`Logo de ${brand.name}`}
+                    alt={loop === 0 ? `Logo de ${brand.name}` : ""}
                     loading="lazy"
                     decoding="async"
-                    className="max-h-12 w-full max-w-[9rem] object-contain"
+                    className="max-h-[72px] w-full max-w-[12rem] object-contain"
                   />
                 </div>
-              ))}
-            </div>
+              )))}
+            </HorizontalProductCarousel>
           </div>
         </section>
       )}

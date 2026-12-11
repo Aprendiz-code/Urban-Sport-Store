@@ -7,6 +7,7 @@ interface ProductCarouselProps {
   showControls?: boolean;
   autoScroll?: boolean;
   autoScrollDirection?: "ltr" | "rtl";
+  continuous?: boolean;
   gap?: "sm" | "md" | "lg";
 }
 
@@ -16,6 +17,7 @@ export default function ProductCarousel({
   showControls = true,
   autoScroll = false,
   autoScrollDirection = "ltr",
+  continuous = false,
   gap = "md",
 }: ProductCarouselProps) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -46,6 +48,21 @@ export default function ProductCarousel({
   // Auto-scroll on mouse enter/leave
   const startAutoScroll = () => {
     if (!autoScroll || autoScrollInterval.current) return;
+    if (continuous) {
+      if (autoScrollDirection === "rtl" && ref.current) {
+        ref.current.scrollLeft = ref.current.scrollWidth / 2;
+      }
+      autoScrollInterval.current = setInterval(() => {
+        if (!ref.current || isDragging.current) return;
+        const carousel = ref.current;
+        const midpoint = carousel.scrollWidth / 2;
+        const direction = autoScrollDirection === "rtl" ? -1 : 1;
+        carousel.scrollLeft += direction * 0.55;
+        if (direction > 0 && carousel.scrollLeft >= midpoint) carousel.scrollLeft = 0;
+        if (direction < 0 && carousel.scrollLeft <= 0) carousel.scrollLeft = midpoint;
+      }, 16);
+      return;
+    }
     autoScrollInterval.current = setInterval(() => {
       if (ref.current && !isDragging.current) {
         const { scrollLeft: sl, scrollWidth: sw, clientWidth: cw } = ref.current;
@@ -78,9 +95,13 @@ export default function ProductCarousel({
 
   useEffect(() => {
     checkScroll();
+    startAutoScroll();
     window.addEventListener("resize", checkScroll);
-    return () => window.removeEventListener("resize", checkScroll);
-  }, [children]);
+    return () => {
+      stopAutoScroll();
+      window.removeEventListener("resize", checkScroll);
+    };
+  }, [children, autoScroll, autoScrollDirection, continuous]);
 
   const gapClass = {
     sm: "gap-2",
@@ -93,9 +114,9 @@ export default function ProductCarousel({
       {/* Carousel */}
       <div
         ref={ref}
-        className={`flex overflow-x-auto scrollbar-hide scroll-smooth snap-x snap-mandatory ${gapClass} pb-2`}
+        className={`flex overflow-x-auto scrollbar-hide ${continuous ? "" : "scroll-smooth snap-x snap-mandatory"} ${gapClass} pb-2`}
         style={{
-          scrollBehavior: "smooth",
+          scrollBehavior: continuous ? "auto" : "smooth",
           WebkitOverflowScrolling: "touch",
         }}
         onScroll={checkScroll}
