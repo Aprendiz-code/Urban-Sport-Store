@@ -88,6 +88,8 @@ export function createConsentStore(storage: ConsentStorage) {
 export function createAnalyticsRuntime(options: {
   ga4Id?: string;
   metaPixelId?: string;
+  enableGA4?: boolean;
+  enableMeta?: boolean;
   getConsent: () => AnalyticsConsent | null;
   hasSeenPurchase: (orderId: string) => boolean;
   markPurchaseSeen: (orderId: string) => boolean;
@@ -95,8 +97,10 @@ export function createAnalyticsRuntime(options: {
 }) {
   const ga4Id = options.ga4Id?.trim() ?? '';
   const metaPixelId = options.metaPixelId?.trim() ?? '';
-  const allowedGA4Id = GA4_ID_PATTERN.test(ga4Id) ? ga4Id : '';
-  const allowedMetaPixelId = META_PIXEL_ID_PATTERN.test(metaPixelId) ? metaPixelId : '';
+  const ga4Enabled = options.enableGA4 !== false;
+  const metaEnabled = options.enableMeta !== false;
+  const allowedGA4Id = ga4Enabled && GA4_ID_PATTERN.test(ga4Id) ? ga4Id : '';
+  const allowedMetaPixelId = metaEnabled && META_PIXEL_ID_PATTERN.test(metaPixelId) ? metaPixelId : '';
   const sentEventIds = new Set<string>();
   const seenPurchases = new Set<string>();
   let ga4Initialized = false;
@@ -302,6 +306,8 @@ const browserSeenPurchases = new Set<string>();
 const browserAnalyticsRuntime = createAnalyticsRuntime({
   ga4Id: import.meta.env.VITE_GA4_ID,
   metaPixelId: import.meta.env.VITE_META_PIXEL_ID,
+  enableGA4: import.meta.env.VITE_ENABLE_ANALYTICS === 'true',
+  enableMeta: import.meta.env.VITE_ENABLE_MARKETING === 'true',
   getConsent: () => browserConsentStore?.read() ?? null,
   hasSeenPurchase: (orderId) => readPurchaseIds().includes(orderId),
   markPurchaseSeen: (orderId) => {
@@ -324,10 +330,80 @@ export function readAnalyticsConsent(): AnalyticsConsent | null {
   return browserConsentStore?.read() ?? null;
 }
 
+const COOKIE_CONSENT_ANONYMOUS_ID_KEY = 'urban-sport-store:cookie-consent-anonymous-id:v1';
+const OWN_BROWSER_COOKIES = /^(_ga(?:_[A-Z0-9]+)?|_fbp|_fbc)$/i;
+
+function getAnonymousId(): string {
+  const storage = browserStorage();
+  if (!storage) return crypto.randomUUID();
+  try {
+    const saved = storage.getItem(COOKIE_CONSENT_ANONYMOUS_ID_KEY);
+    if (saved) return saved;
+    const created = crypto.randomUUID();
+    storage.setItem(COOKIE_CONSENT_ANONYMOUS_ID_KEY, created);
+    return created;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+export function deleteOwnAnalyticsCookies(): void {
+  if (typeof document === 'undefined') return;
+  const hostname = window.location.hostname;
+  const domains = new Set<string>([hostname, hostname.startsWith('.') ? hostname : `.${hostname}`, '']);
+  const hostnameParts = hostname.split('.').filter(Boolean);
+  for (let index = 1; index < hostnameParts.length - 1; index += 1) {
+    const parent = hostnameParts.slice(index).join('.');
+    domains.add(parent);
+    domains.add(`.${parent}`);
+  }
+  document.cookie.split(';').forEach((entry) => {
+    const name = entry.split('=')[0]?.trim();
+    if (!name || !OWN_BROWSER_COOKIES.test(name)) return;
+    domains.forEach((domain) => {
+      const domainAttribute = domain ? `; domain=${domain}` : '';
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domainAttribute}`;
+    });
+  });
+}
+
+async function persistCookieConsent(next: AnalyticsConsent, previous: AnalyticsConsent): Promise<void> {
+  const action = !next.analytics && !next.marketing
+    ? (previous.analytics || previous.marketing ? 'withdraw' : 'reject_all')
+    : next.analytics && next.marketing
+      ? 'accept_all'
+      : 'configure';
+  try {
+    await fetch('/api/cookie-consent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        anonymousId: getAnonymousId(),
+        analyticsConsent: next.analytics,
+        marketingConsent: next.marketing,
+        noticeVersion: '1',
+        action,
+      }),
+    });
+  } catch {
+    // Consent remains local; the server record is best-effort until available.
+  }
+}
+
 export function saveAnalyticsConsent(consent: AnalyticsConsent): void {
   const previous = browserConsentStore?.read() ?? DENIED_CONSENT;
   browserConsentStore?.write(consent);
   browserAnalyticsRuntime.syncConsent(previous, consent);
+  void persistCookieConsent(consent, previous);
+
+  const withdrew =
+    (previous.analytics && !consent.analytics) ||
+    (previous.marketing && !consent.marketing);
+  if (withdrew) {
+    deleteOwnAnalyticsCookies();
+    window.setTimeout(() => window.location.reload(), 50);
+  }
 }
 
 export function syncSavedAnalyticsConsent(): AnalyticsConsent | null {

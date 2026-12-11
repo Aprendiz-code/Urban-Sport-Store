@@ -40,11 +40,11 @@ export default function AnalyticsConsentBanner() {
   return (
     <aside className="fixed inset-x-0 bottom-0 z-[90] border-t border-slate-300 bg-white p-4 text-slate-900 shadow-[0_-12px_36px_rgba(15,23,42,0.2)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-xl sm:rounded-lg sm:border">
       <div className="mx-auto max-h-[min(60dvh,34rem)] max-w-3xl overflow-y-auto sm:max-h-[70dvh]">
-        <p className="text-sm font-bold">Preferencias de privacidad</p>
+        <p className="text-sm font-bold">Preferencias de cookies</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">
-          Analítica (GA4) y Marketing (Meta Pixel) son categorías independientes y permanecen desactivadas hasta que elijas. Puedes cambiar la decisión desde el pie de página.
-          Si retiras el permiso, se bloquean nuevos eventos y se envía la instrucción de revocación disponible; las etiquetas ya descargadas no se quitan de memoria y las cookies existentes de terceros no se borran desde esta tienda.
-          Este texto es un borrador para revisión del responsable y asesoría legal; no garantiza cumplimiento normativo.
+          Puedes elegir por separado el uso de Analítica (GA4) y Marketing (Meta Pixel). Puedes aceptar todas las categorías, rechazar las categorías opcionales o configurar cada una desde aquí y desde el pie de página.
+          Al retirar una categoría se detienen nuevos eventos. Las cookies creadas por Google o Meta también pueden conservarse en el navegador hasta que expiren; las cookies propias de esta tienda se eliminan al retirar la medición.
+          Consulta la <a href="/politica-de-tratamiento-datos" className="underline">Política de tratamiento de datos</a> y la <a href="/politica-de-cookies" className="underline">Política de cookies</a>.
         </p>
 
         {configuring && (
@@ -74,16 +74,16 @@ export default function AnalyticsConsentBanner() {
         <div className="mt-3 flex flex-wrap gap-2">
           {configuring ? (
             <>
-              <button type="button" onClick={() => commit(draft)} className="min-h-11 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white">Guardar elección</button>
-              <button type="button" onClick={() => commit(NO_CONSENT)} className="min-h-11 rounded-md border border-slate-300 px-4 text-sm font-semibold">Rechazar todo</button>
-              <button type="button" onClick={() => commit({ analytics: true, marketing: true })} className="min-h-11 rounded-md border border-slate-300 px-4 text-sm font-semibold">Aceptar todo</button>
+              <button type="button" onClick={() => commit(draft)} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Guardar elección</button>
+              <button type="button" onClick={() => commit(NO_CONSENT)} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Rechazar todo</button>
+              <button type="button" onClick={() => commit({ analytics: true, marketing: true })} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Aceptar todo</button>
               {consent && <button type="button" onClick={() => setConfiguring(false)} className="min-h-11 rounded-md px-3 text-sm text-slate-700 underline">Cancelar</button>}
             </>
           ) : (
             <>
-              <button type="button" onClick={() => commit({ analytics: true, marketing: true })} className="min-h-11 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white">Aceptar todo</button>
-              <button type="button" onClick={() => commit(NO_CONSENT)} className="min-h-11 rounded-md border border-slate-300 px-4 text-sm font-semibold">Rechazar todo</button>
-              <button type="button" onClick={() => setConfiguring(true)} className="min-h-11 rounded-md px-3 text-sm font-semibold underline">Configurar</button>
+              <button type="button" onClick={() => commit({ analytics: true, marketing: true })} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Aceptar todo</button>
+              <button type="button" onClick={() => commit(NO_CONSENT)} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Rechazar todo</button>
+              <button type="button" onClick={() => setConfiguring(true)} className="min-h-11 flex-1 rounded-md border border-slate-900 px-4 text-sm font-semibold">Configurar</button>
             </>
           )}
         </div>

@@ -46,6 +46,7 @@ async function resolveRoute(req: RoutedRequest, res: http.ServerResponse) {
     '/api/products': () => import('./products.ts'),
     '/api/home': () => import('./home.ts'),
     '/api/newsletter': () => import('./newsletter.ts'),
+    '/api/cookie-consent': () => import('./cookie-consent.ts'),
     '/api/orders': () => import('./orders.ts'),
     '/api/shipping/destinations': () => import('./shipping/destinations.ts'),
     '/api/shipping/estimate': () => import('./shipping/estimate.ts'),
