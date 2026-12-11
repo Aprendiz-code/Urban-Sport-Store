@@ -15,10 +15,10 @@ function createResponse() {
   };
 }
 
-async function callChat(body: unknown) {
+async function callChat(body: unknown, origin = 'https://www.urbansportstore.online') {
   const request = {
     method: 'POST',
-    headers: { origin: 'https://www.urbansportstore.online' },
+    headers: { origin },
     body,
   };
   const response = createResponse();
@@ -28,9 +28,8 @@ async function callChat(body: unknown) {
 
 describe('POST /api/chat', () => {
   beforeEach(() => {
-    vi.stubEnv('URBAN_CHAT_URL', 'https://example.test/chat');
-    vi.stubEnv('URBAN_CHAT_USERNAME', 'urban');
-    vi.stubEnv('URBAN_CHAT_PASSWORD', 'test-only-secret');
+    vi.stubEnv('CHATBOT_FUNCTION_URL', 'https://example.supabase.co/functions/v1/urban-chatbot');
+    vi.stubEnv('CHATBOT_PROXY_TOKEN', 'test-only-proxy-token');
   });
 
   afterEach(() => {
@@ -38,11 +37,12 @@ describe('POST /api/chat', () => {
     vi.unstubAllGlobals();
   });
 
-  it('forwards the n8n payload with Basic Auth headers and returns output', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output: 'Hola, puedo ayudarte.' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }));
+  it('forwards the serverless payload and returns the signed session token', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, output: 'Hola, puedo ayudarte.', sessionToken: 'signed-session-token', products: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
     vi.stubGlobal('fetch', fetchMock);
 
     const sessionId = '9c7e2b5a-4d31-4a6f-8c20-1b5d3a8e7f42';
@@ -50,26 +50,79 @@ describe('POST /api/chat', () => {
       action: 'sendMessage',
       sessionId,
       chatInput: 'Hola',
-      idempotencyKey: 'test-request-001',
+      turnstileToken: 'turnstile-test-token-123456',
     });
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ ok: true, output: 'Hola, puedo ayudarte.' });
+    expect(JSON.parse(response.body)).toEqual({
+      ok: true,
+      output: 'Hola, puedo ayudarte.',
+      sessionToken: 'signed-session-token',
+      products: [],
+    });
 
-    const upstreamCall = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(upstreamCall[0]).toBe('https://example.test/chat');
+    const upstreamCall = fetchMock.mock.calls[0] as [string, { headers: Record<string, string>; body: string }];
+    expect(upstreamCall[0]).toBe('https://example.supabase.co/functions/v1/urban-chatbot');
     expect(upstreamCall[1].method).toBe('POST');
     expect(upstreamCall[1].headers).toMatchObject({
-      'Authorization': `Basic ${Buffer.from('urban:test-only-secret', 'utf8').toString('base64')}`,
       'Content-Type': 'application/json',
-      'Origin': 'https://www.urbansportstore.online',
-      'ngrok-skip-browser-warning': 'true',
+      'X-Urban-Chat-Proxy': 'test-only-proxy-token',
     });
-    expect(JSON.parse(upstreamCall[1].body as string)).toEqual({
+    expect(JSON.parse(upstreamCall[1].body as string)).toMatchObject({
       action: 'sendMessage',
       sessionId,
       chatInput: 'Hola',
     });
+  });
+
+  it('fails closed when the serverless function is not configured', async () => {
+    vi.unstubAllEnvs();
+
+    const response = await callChat({
+      action: 'sendMessage',
+      sessionId: '9c7e2b5a-4d31-4a6f-8c20-1b5d3a8e7f42',
+      chatInput: 'Hola',
+      turnstileToken: 'turnstile-test-token-123456',
+    });
+
+    expect(response.statusCode).toBe(503);
+  });
+
+  it('rejects disallowed origins', async () => {
+    const response = await callChat({
+      action: 'sendMessage',
+      sessionId: '9c7e2b5a-4d31-4a6f-8c20-1b5d3a8e7f42',
+      chatInput: 'Hola',
+      turnstileToken: 'turnstile-test-token-123456',
+    }, 'https://malicious.example');
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('rejects missing Turnstile tokens at the Edge function', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: false, output: 'No fue posible verificar la protección contra automatización.' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    const response = await callChat({
+      action: 'sendMessage',
+      sessionId: '9c7e2b5a-4d31-4a6f-8c20-1b5d3a8e7f42',
+      chatInput: 'Hola',
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('rejects invalid Turnstile verification at the Edge function', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: false, output: 'No fue posible verificar la protección contra automatización.' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    const response = await callChat({
+      action: 'sendMessage',
+      sessionId: '9c7e2b5a-4d31-4a6f-8c20-1b5d3a8e7f42',
+      chatInput: 'Hola',
+      turnstileToken: 'turnstile-test-token-123456',
+    });
+    expect(response.statusCode).toBe(403);
   });
 
   it('rejects invalid session identifiers', async () => {

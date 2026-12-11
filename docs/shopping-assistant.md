@@ -1,102 +1,67 @@
 # Asistente Urban Sport
 
-## Arquitectura
+## Arquitectura actual
 
 - El frontend monta una sola instancia de `src/app/components/ShoppingAssistant.tsx` desde `src/app/App.tsx`.
-- `POST /api/assistant/chat` funciona en el servidor local mediante `api/index.ts` y en Vercel mediante `api/assistant.ts`.
-- Vercel reescribe `/api/assistant/chat` a `/api/assistant`; la regla SPA no debe procesar esa petición.
-- Las búsquedas por talla, presupuesto, marca y categoría se resuelven desde `/api/products` sin Groq.
-- Las consultas comparativas o interpretativas pueden usar Groq. Solo se envían una pregunta corta, hasta cuatro mensajes de contexto mínimo y hasta tres productos reales.
-- El chatbot no modifica el carrito, el checkout ni crea pedidos.
-- Las tallas del catálogo se presentan como "tallas listadas". El proyecto no confirma inventario por variante.
+- Conserva `/api/chat` como contrato estable con `sendMessage`, `sessionId`, `chatInput` y `output`.
+- Vercel actúa como proxy seguro hacia la Supabase Edge Function `urban-chatbot`.
+- La Edge Function verifica Turnstile, firma de sesión, límites persistentes y catálogo real.
+- Gemini genera la respuesta comercial y solo recibe hasta tres productos reales como contexto derivado de herramientas.
+- El sistema no modifica el carrito, checkout, pedidos, usuarios ni inventario.
+- Las tallas se presentan como "tallas listadas" y no confirman stock por variante.
+
+La implementación no usa n8n, Render, ngrok, Neon ni servicios locales permanentes.
 
 ## Variables del servidor
 
-Solo configura estas variables en el servidor, sin prefijo `VITE_`:
+Consulta [docs/chatbot/variables.md](chatbot/variables.md). Los secretos están en Vercel/Supabase, nunca con prefijo `VITE_`.
+
+Variables nuevas principales:
 
 ```env
-GROQ_API_KEY=
-GROQ_MODEL=
+GEMINI_API_KEY=
+GEMINI_MODEL=
+CHAT_SESSION_SIGNING_KEY=
+CHATBOT_PROXY_TOKEN=
+TURNSTILE_SECRET_KEY=
+CHATBOT_FUNCTION_URL=
 ```
 
-No uses el valor de `GROQ_API_KEY` en el frontend ni lo copies a archivos versionados. `api/.env.example` contiene nombres ficticios, no credenciales.
-
-No pudimos verificar mediante la red de esta sesión qué modelos están habilitados en tu cuenta ni sus límites Free. Por eso el proyecto no fija ningún identificador. En Groq Cloud debes:
-
-1. Abrir Projects y la clave API asociada al proyecto correcto.
-2. Abrir Models o Playground y confirmar los modelos disponibles para esa cuenta.
-3. Copiar exactamente el identificador mostrado, por ejemplo un identificador de chat compatible con `chat/completions`.
-4. Asignarlo al valor de `GROQ_MODEL` en Vercel.
-5. Confirmar la cuota Free, los límites por minuto y por día antes de realizar una prueba real.
-
-No se activan pagos ni facturación desde esta implementación.
+El identificador `GEMINI_MODEL` debe confirmarse en la cuenta activa. La exportación n8n mencionó `models/gemini-3.1-flash-lite`, pero no acredita disponibilidad ni cuota actual.
 
 ## Prueba local
 
-En una terminal:
+Sin secretos, el chat debe fallar cerrado. Las pruebas repetidas usan mocks para Gemini y Turnstile.
 
 ```powershell
-pnpm run dev
+npm.cmd test
+npm.cmd run typecheck
+Push-Location api
+npm.cmd test
+npm.cmd run typecheck
+Pop-Location
 ```
 
-En otra terminal:
+No imprimas claves ni ejecutes pruebas reales contra la cuota hasta contar con autorización y verificar el ambiente.
 
-```powershell
-cd api
-$env:GROQ_API_KEY=""
-$env:GROQ_MODEL=""
-pnpm run dev
-```
+## Validación en Vercel Preview
 
-Sin clave o modelo, el chat responde desde catálogo, políticas o respaldo. Para una prueba real local:
+1. Confirmar que el proyecto Preview usa el proyecto Supabase de staging, no Production.
+2. Configurar Gemini, Turnstile y la firma de sesión como secretos de la Edge Function.
+3. Configurar `CHATBOT_FUNCTION_URL`, `CHATBOT_PROXY_TOKEN` y `TURNSTILE_SECRET_KEY` solo en Preview/Vercel.
+4. Confirmar el modelo exacto y cuota Gemini en la cuenta antes de probar.
+5. Usar datos sintéticos y una sola prueba real reducida.
+6. Confirmar HTTP 429, timeout y proveedor caído sin revelar secretos ni datos personales.
 
-```powershell
-cd api
-$env:GROQ_API_KEY="tu-clave-secreta-del-servidor"
-$env:GROQ_MODEL="identificador-copiado-de-groq"
-pnpm run dev
-```
-
-No imprimas ni ejecutes la clave en los logs.
-
-## Pruebas locales
-
-```powershell
-pnpm test
-pnpm run typecheck
-pnpm --dir api run typecheck
-pnpm run e2e -- shopping-assistant.spec.ts
-```
-
-Las pruebas del endpoint simulan Groq con respuestas HTTP controladas. No prueban una cuenta real ni consumen cuota.
-
-## Validación real en Vercel Preview
-
-1. En Vercel, abrir Settings → Environment Variables.
-2. Confirmar que `GROQ_API_KEY` existe y está asignada a Preview; no asignarla a frontend.
-3. Confirmar `GROQ_MODEL` en Preview con el identificador vigente copiado de tu cuenta Groq.
-4. Confirmar que la variable corresponde al proyecto de este repositorio y a la rama usada por el Preview.
-5. Si la rama crea un Preview nuevo, forzar un redeploy tras guardar las variables.
-6. Abrir el Preview y enviar una consulta comparativa que requiera interpretación.
-7. Revisar la etiqueta visible: `Groq`, `Catálogo`, `Política verificable` o `Respuesta de respaldo`.
-8. Probar también sin clave usando un Preview separado o quitando temporalmente la configuración, sin subir secretos al repositorio.
-9. Para errores HTTP 429, timeout o proveedor caído, confirmar que el chat muestra opciones locales o respaldo y mantiene WhatsApp.
-
-En Vercel, el contador por IP es una protección best-effort dentro de cada instancia. No se presenta como límite distribuido entre instancias.
+Vercel Hobby no debe considerarse aprobado para uso comercial sin verificar el plan y las condiciones vigentes. La implementación no activa facturación ni pagos.
 
 ## Envíos, pagos y cambios
 
-La implementación no muestra un umbral de envío gratis hasta que una única política vigente lo confirme. No usa el texto antiguo de `$300.000` ni de `$250.000` como dato confirmado.
-
-- Envíos: cobertura, tarifa y plazo se confirman con la cotización vigente para destino y artículos.
-- Cambios/devoluciones: referencia a 30 días desde la entrega y condiciones del empaque.
-- Seguimiento, reclamos y garantías: derivación a WhatsApp; el chat no afirma haber consultado el pedido.
-- Pagos: no solicita ni registra tarjetas, contraseñas o documentos.
+- Envíos: cobertura, tarifa y plazo se confirman con la cotización vigente.
+- Cambios/devoluciones: dentro de 30 días desde entrega, sujeto a las condiciones visibles y revisión por WhatsApp.
+- Seguimiento, reclamos y garantías: derivación a WhatsApp, sin afirmar acceso al pedido.
+- Pagos: no solicita ni registra tarjetas, contraseñas, documentos o datos bancarios.
 
 ## WhatsApp
 
-El panel mantiene visible:
-
-`https://wa.me/573157760273?text=Hola%2C%20vengo%20de%20Urban%20Sport%20Store%20y%20necesito%20ayuda%20con%20una%20compra.`
-
-El enlace solo prepara el mensaje. No envía el mensaje ni adjunta el historial.
+El panel mantiene el botón configurado con los datos públicos de la tienda. El enlace prepara el mensaje, no envía el historial ni adjunta datos personales.

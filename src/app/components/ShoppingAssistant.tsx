@@ -6,7 +6,7 @@ const WHATSAPP_URL = buildWhatsAppUrl(STORE_CONFIG.contact.whatsapp, 'la página
 const INACTIVITY_LIMIT_MS = 7 * 60 * 1000;
 const INITIAL_ASSISTANT_MESSAGE = '¡Hola! 👋 Bienvenido a Urban Sport Store. Soy parte del equipo de ventas y estoy aquí para ayudarte a encontrar tus tenis favoritos. ¿Qué estás buscando hoy?';
 
-type AssistantSource = 'n8n' | 'catalog' | 'fallback';
+type AssistantSource = 'gemini' | 'catalog' | 'fallback';
 type ChatProduct = {
   id: string;
   name: string;
@@ -65,7 +65,13 @@ export default function ShoppingAssistant() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([{ role: 'assistant', text: INITIAL_ASSISTANT_MESSAGE }]);
-  const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
+  const [sessionId, setSessionId] = useState(() => {
+    const saved = localStorage.getItem('urban-chat-session-id');
+    return saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)
+      ? saved
+      : crypto.randomUUID();
+  });
+  const [sessionToken, setSessionToken] = useState(() => localStorage.getItem('urban-chat-session-token') ?? '');
   const [turnstileToken, setTurnstileToken] = useState('');
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -163,20 +169,26 @@ export default function ShoppingAssistant() {
           sessionId,
           chatInput: clean,
           idempotencyKey,
+          ...(sessionToken ? { sessionToken } : {}),
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
-      const payload = await response.json() as { ok?: boolean; output?: string; error?: string };
+      const payload = await response.json() as { ok?: boolean; output?: string; error?: string; sessionToken?: string; products?: ChatProduct[] };
 
       if (!response.ok || typeof payload.output !== 'string') {
         throw new Error(payload.error || 'El asistente no está disponible.');
       }
 
+      if (typeof payload.sessionToken === 'string') {
+        setSessionToken(payload.sessionToken);
+        localStorage.setItem('urban-chat-session-id', sessionId);
+        localStorage.setItem('urban-chat-session-token', payload.sessionToken);
+      }
       setMessages((current) => [...current, {
         role: 'assistant',
         text: (payload.output as string).slice(0, 12000),
-        source: 'n8n',
-        products: [],
+        source: 'gemini',
+        products: Array.isArray(payload.products) ? payload.products : [],
       }]);
     } catch {
       setMessages((current) => [...current, {
@@ -193,7 +205,11 @@ export default function ShoppingAssistant() {
   };
 
   const startNewConversation = () => {
-    setSessionId(crypto.randomUUID());
+    const nextSessionId = crypto.randomUUID();
+    setSessionId(nextSessionId);
+    setSessionToken('');
+    localStorage.setItem('urban-chat-session-id', nextSessionId);
+    localStorage.removeItem('urban-chat-session-token');
     setMessages([{ role: 'assistant', text: INITIAL_ASSISTANT_MESSAGE }]);
     setMessage('');
     setLoading(false);
@@ -315,6 +331,7 @@ export default function ShoppingAssistant() {
 
           <form onSubmit={submit} className="border-t border-slate-200 bg-white p-3">
             <div id="urban-turnstile" aria-hidden="true" />
+            <p className="mb-2 text-[11px] leading-4 text-slate-500">No envíes datos personales, contraseñas ni información bancaria. La conversación automática expira después de 24 horas.</p>
             <div className="flex gap-2">
               <label htmlFor="assistant-message" className="sr-only">Mensaje para el asistente</label>
               <input

@@ -64,9 +64,16 @@ describe('shopping assistant UI contract', () => {
     expect(assistantSource).toContain('maxLength={1200}');
   });
 
-  it('keeps canonical UUID session identifiers without removing hyphens', () => {
-    expect(assistantSource).toContain('const [sessionId, setSessionId] = useState(() => crypto.randomUUID());');
-    expect(assistantSource).toContain('setSessionId(crypto.randomUUID());');
+  it('keeps canonical UUID session identifiers and persists a signed server token', () => {
+    expect(assistantSource).toContain('const [sessionId, setSessionId] = useState(() => {');
+    expect(assistantSource).toContain("localStorage.getItem('urban-chat-session-id')");
+    expect(assistantSource).toContain("localStorage.getItem('urban-chat-session-token')");
+  });
+
+  it('does not retain n8n or ngrok integration in the frontend', () => {
+    expect(assistantSource).not.toContain('n8n');
+    expect(assistantSource).not.toContain('ngrok');
+    expect(assistantSource).not.toContain('URBAN_CHAT');
   });
 
   it('does not expose provider secrets in frontend code', () => {
