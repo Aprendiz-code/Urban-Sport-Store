@@ -42,9 +42,8 @@ export default function AnalyticsConsentBanner() {
       <div className="mx-auto max-h-[min(60dvh,34rem)] max-w-3xl overflow-y-auto sm:max-h-[70dvh]">
         <p className="text-sm font-bold">Preferencias de privacidad</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">
-          Analítica (GA4) y Marketing (Meta Pixel) son categorías independientes y permanecen desactivadas hasta que elijas. Puedes cambiar la decisión desde el pie de página.
-          Si retiras el permiso, se bloquean nuevos eventos y se envía la instrucción de revocación disponible; las etiquetas ya descargadas no se quitan de memoria y las cookies existentes de terceros no se borran desde esta tienda.
-          Este texto es un borrador para revisión del responsable y asesoría legal; no garantiza cumplimiento normativo.
+          Analítica (Google Analytics 4) y Marketing (Meta Pixel) son opcionales. Solo se activan si las autorizas; puedes aceptar, rechazar o configurar cada categoría por separado y cambiar tu elección desde el pie de página.
+          Si retiras una categoría, detenemos el envío de sus nuevos eventos e intentamos eliminar las cookies de medición accesibles desde este dominio. Las cookies almacenadas en dominios de terceros no se pueden borrar desde esta tienda.
         </p>
 
         {configuring && (

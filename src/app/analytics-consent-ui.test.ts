@@ -18,4 +18,11 @@ describe('analytics consent controls', () => {
     expect(consentSource).toContain('>Rechazar todo</button>');
     expect(consentSource).toContain('>Configurar</button>');
   });
+
+  it('explains optional categories and withdrawal without draft or compliance claims', () => {
+    expect(consentSource).toContain('Solo se activan si las autorizas');
+    expect(consentSource).toContain('intentamos eliminar las cookies de medición accesibles desde este dominio');
+    expect(consentSource).not.toContain('borrador para revisión');
+    expect(consentSource).not.toContain('garantiza cumplimiento normativo');
+  });
 });
