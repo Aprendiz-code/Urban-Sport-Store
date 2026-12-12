@@ -57,7 +57,7 @@ export default function ProductCarousel({
         const carousel = ref.current;
         const midpoint = carousel.scrollWidth / 2;
         const direction = autoScrollDirection === "rtl" ? -1 : 1;
-        carousel.scrollLeft += direction * 0.55;
+        carousel.scrollLeft += direction * 0.8;
         if (direction > 0 && carousel.scrollLeft >= midpoint) carousel.scrollLeft = 0;
         if (direction < 0 && carousel.scrollLeft <= 0) carousel.scrollLeft = midpoint;
       }, 16);
