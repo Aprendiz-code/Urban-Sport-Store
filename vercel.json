@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/shipping.ts": {
+      "includeFiles": "tarifas-envio.json"
+    }
+  },
   "rewrites": [
     { "source": "/api/admin/product-images", "destination": "/api/admin/products?resource=product-image" },
     { "source": "/api/shipping/estimate", "destination": "/api/shipping/quotes?resource=estimate" },
