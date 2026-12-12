@@ -41,21 +41,15 @@ export default function TrustSection({ onNavigate }: TrustSectionProps) {
             <p>El checkout de pago se gestiona mediante {STORE_CONFIG.paymentProvider}. Las opciones disponibles se confirman allí.</p>
             <button type="button" className="home-value-card__link" onClick={() => onNavigate("payments")}>Ver métodos de pago <ArrowRight size={15} aria-hidden="true" /></button>
           </article>
-          <article className="home-value-card">
-            <div className="home-value-card__icon"><Award size={20} aria-hidden="true" /></div>
-            <p className="home-value-card__eyebrow">Origen y respaldo</p>
-            <h3>Originales garantizados</h3>
-            {originConfigured ? (
+          {originConfigured && remedyConfigured && (
+            <article className="home-value-card">
+              <div className="home-value-card__icon"><Award size={20} aria-hidden="true" /></div>
+              <p className="home-value-card__eyebrow">Origen y respaldo</p>
+              <h3>Originales garantizados</h3>
               <p>{originalProductGuarantee.sourcingDescription}</p>
-            ) : (
-              <p>La información de origen del producto está pendiente de revisión antes de su publicación.</p>
-            )}
-            {remedyConfigured ? (
               <p>{originalProductGuarantee.doubtResolution}</p>
-            ) : (
-              <p>Las condiciones para resolver dudas sobre originalidad están pendientes de revisión.</p>
-            )}
-          </article>
+            </article>
+          )}
         </div>
       </div>
     </section>

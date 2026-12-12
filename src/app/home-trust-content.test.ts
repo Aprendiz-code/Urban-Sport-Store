@@ -21,7 +21,8 @@ describe('home trust content', () => {
     expect(html).toContain('Envíos y cotizaciones');
     expect(html).toContain('Cambios y devoluciones');
     expect(html).toContain('Método de pago');
-    expect(html).toContain('Originales garantizados');
+    expect(html).not.toContain('Originales garantizados');
+    expect(html).not.toContain('pendiente de revisión');
     expect(html).toContain('Consulta cobertura, tarifa y plazo estimado');
     expect(html).toContain('mediante Wompi');
     expect(html).not.toContain('TODO_');
