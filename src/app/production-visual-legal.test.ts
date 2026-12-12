@@ -11,7 +11,7 @@ describe('Production visual and legal updates', () => {
     expect(appSource).toContain('continuous');
     expect(carouselSource).toContain('startAutoScroll();');
     expect(carouselSource).toContain('stopAutoScroll();');
-    expect(carouselSource).toContain('direction * 0.8');
+    expect(carouselSource).toContain('direction * 1.1');
   });
 
   it('removes pending copy and accurately names data rights and contact path', () => {
