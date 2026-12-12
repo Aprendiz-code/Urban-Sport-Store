@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler from '../chat.js';
+import handler, { isAllowedOrigin } from '../chat.js';
+import { chatCorsHeaders } from '../../supabase/functions/urban-chatbot/cors.js';
 
 function createResponse() {
   return {
@@ -96,6 +97,33 @@ describe('POST /api/chat', () => {
       turnstileToken: 'turnstile-test-token-123456',
     }, 'https://malicious.example');
     expect(response.statusCode).toBe(403);
+  });
+
+  it('allows the official storefront origin', () => {
+    expect(isAllowedOrigin('https://www.urbansportstore.online')).toBe(true);
+  });
+
+  it('allows an exact configured Vercel Preview origin', () => {
+    vi.stubEnv('CHAT_PROXY_ALLOWED_ORIGINS', 'https://urban-sport-store-preview.vercel.app');
+
+    expect(isAllowedOrigin('https://urban-sport-store-preview.vercel.app')).toBe(true);
+  });
+
+  it('rejects an external origin and a deceptive Vercel suffix', () => {
+    vi.stubEnv('CHAT_PROXY_ALLOWED_ORIGINS', 'https://urban-sport-store-preview.vercel.app');
+
+    expect(isAllowedOrigin('https://attacker.example')).toBe(false);
+    expect(isAllowedOrigin('https://evil-vercel.app.example.com')).toBe(false);
+  });
+
+  it('reflects only allowed exact origins in Edge preflight headers', () => {
+    const previewOrigin = 'https://urban-sport-store-preview.vercel.app';
+    const allowed = chatCorsHeaders(previewOrigin, previewOrigin);
+    const rejected = chatCorsHeaders('https://evil-vercel.app.example.com', previewOrigin);
+
+    expect(allowed.get('Access-Control-Allow-Origin')).toBe(previewOrigin);
+    expect(allowed.get('Access-Control-Allow-Origin')).not.toBe('*');
+    expect(rejected.get('Access-Control-Allow-Origin')).toBeNull();
   });
 
   it('rejects missing Turnstile tokens at the Edge function', async () => {

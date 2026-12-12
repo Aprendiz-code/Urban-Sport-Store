@@ -42,19 +42,36 @@ function sanitizeMessage(value: unknown) {
     .trim();
 }
 
-function isAllowedOrigin(req: IncomingMessage) {
-  const origin = req.headers.origin;
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  'https://www.urbansportstore.online',
+  'https://urbansportstore.online',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:4173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://localhost:4173',
+  'http://localhost:5173',
+]);
+
+export function isAllowedOrigin(origin: string | undefined, configuredOrigins = process.env.CHAT_PROXY_ALLOWED_ORIGINS) {
   if (!origin) return false;
-  return new Set([
-    'https://www.urbansportstore.online',
-    'https://urbansportstore.online',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:4173',
-    'http://127.0.0.1:5173',
-    'http://localhost:3000',
-    'http://localhost:4173',
-    'http://localhost:5173',
-  ]).has(origin);
+  if (DEFAULT_ALLOWED_ORIGINS.has(origin)) return true;
+
+  return (configuredOrigins ?? '').split(',').some((value) => {
+    const candidate = value.trim();
+    if (!candidate) return false;
+    try {
+      const parsed = new URL(candidate);
+      return parsed.protocol === 'https:' && parsed.origin === candidate && candidate === origin;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function requestHasAllowedOrigin(req: IncomingMessage) {
+  const origin = req.headers.origin;
+  return isAllowedOrigin(typeof origin === 'string' ? origin : undefined);
 }
 
 function getClientKey(req: IncomingMessage) {
@@ -70,7 +87,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     res.setHeader('Allow', 'POST');
     return json(res, 405, { ok: false, error: 'Método no permitido.' });
   }
-  if (!isAllowedOrigin(req)) return json(res, 403, { ok: false, error: 'Origen no permitido.' });
+  if (!requestHasAllowedOrigin(req)) return json(res, 403, { ok: false, error: 'Origen no permitido.' });
 
   let payload: any;
   try {
