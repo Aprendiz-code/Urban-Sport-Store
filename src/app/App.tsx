@@ -6940,6 +6940,9 @@ export default function App() {
       {view === "register" && <LoginPage isRegister={true} onNavigate={handleLoginNavigation} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "admin-login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "password-reset" && <PasswordRecoveryPage onNavigate={navigate} />}
+      {(view === "privacy" || view === "terms" || view === "shipping" || view === "returns" || view === "contact") && (
+        <LegalPage kind={view} onNavigate={navigate} />
+      )}
       {view === "account" && (
         <AccountPage
           onNavigate={navigate}
