@@ -40,11 +40,11 @@ export default function AnalyticsConsentBanner() {
   return (
     <aside className="fixed inset-x-0 bottom-0 z-[90] border-t border-slate-300 bg-white p-4 text-slate-900 shadow-[0_-12px_36px_rgba(15,23,42,0.2)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-xl sm:rounded-lg sm:border">
       <div className="mx-auto max-h-[min(60dvh,34rem)] max-w-3xl overflow-y-auto sm:max-h-[70dvh]">
-        <p className="text-sm font-bold">Preferencias de cookies</p>
+        <p className="text-sm font-bold">Preferencias de privacidad</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">
-          Puedes elegir por separado el uso de Analítica (GA4) y Marketing (Meta Pixel). Puedes aceptar todas las categorías, rechazar las categorías opcionales o configurar cada una desde aquí y desde el pie de página.
-          Al retirar una categoría se detienen nuevos eventos. Las cookies creadas por Google o Meta también pueden conservarse en el navegador hasta que expiren; las cookies propias de esta tienda se eliminan al retirar la medición.
-          Consulta la <a href="/politica-de-tratamiento-datos" className="underline">Política de tratamiento de datos</a> y la <a href="/politica-de-cookies" className="underline">Política de cookies</a>.
+          El almacenamiento técnico permite usar el carrito y guardar tus preferencias. Analítica (Google Analytics 4) y Marketing (Meta Pixel) son opcionales, se mantienen desactivadas hasta que las autorices y puedes aceptarlas, rechazarlas o elegirlas por separado. Rechazarlas no afecta la compra.
+          Guardamos tu elección en este navegador y registramos un identificador aleatorio, las categorías elegidas y la versión del aviso para dejar constancia. Puedes cambiarla desde el pie de página. Al retirar una categoría detenemos sus eventos futuros y eliminamos las cookies propias de medición que el navegador permita; Google o Meta pueden conservar las que gestionan en sus dominios.
+          Consulta la <a href="/politica-de-privacidad" className="underline">Política de privacidad</a> y la <a href="/politica-de-cookies" className="underline">Política de cookies</a>.
         </p>
 
         {configuring && (

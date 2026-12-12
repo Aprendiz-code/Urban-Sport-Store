@@ -44,16 +44,10 @@ function getClientKey(req: IncomingMessage) {
 function isAllowedOrigin(req: IncomingMessage) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  const allowed = new Set([
-    'https://www.urbansportstore.online',
-    'https://urbansportstore.online',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:4173',
-    'http://127.0.0.1:5173',
-    'http://localhost:3000',
-    'http://localhost:4173',
-    'http://localhost:5173',
-  ]);
+  const allowed = new Set((process.env.CHAT_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean));
   return allowed.has(origin);
 }
 
@@ -155,40 +149,58 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     }
   }
 
-  const url = process.env.URBAN_CHAT_URL;
-  const username = process.env.URBAN_CHAT_USERNAME;
-  const password = process.env.URBAN_CHAT_PASSWORD;
-  if (!url || !username || !password) {
+  const url = process.env.CHATBOT_EDGE_URL;
+  const proxyToken = process.env.CHATBOT_PROXY_TOKEN;
+  if (!url || !proxyToken) {
+    return json(res, 503, { ok: false, error: 'El asistente virtual no está configurado.' });
+  }
+  let edgeUrl: URL;
+  try {
+    edgeUrl = new URL(url);
+  } catch {
+    return json(res, 503, { ok: false, error: 'El asistente virtual no está configurado.' });
+  }
+  if (edgeUrl.protocol !== 'https:'
+    || edgeUrl.hostname !== 'iimhnkwbbpqidlzvrnaa.supabase.co'
+    || edgeUrl.pathname !== '/functions/v1/chat'
+    || edgeUrl.search
+    || edgeUrl.hash) {
     return json(res, 503, { ok: false, error: 'El asistente virtual no está configurado.' });
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 90_000);
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    const upstream = await fetch(url, {
+    const upstream = await fetch(edgeUrl, {
       method: 'POST',
       headers: {
-        'Authorization': `Basic ${Buffer.from(`${username}:${password}`, 'utf8').toString('base64')}`,
+        'x-chatbot-proxy-token': proxyToken,
         'Content-Type': 'application/json',
-        'Origin': 'https://www.urbansportstore.online',
-        'ngrok-skip-browser-warning': 'true',
       },
-      body: JSON.stringify({ action: 'sendMessage', sessionId, chatInput: message }),
+      body: JSON.stringify({
+        action: 'message',
+        sessionId,
+        message,
+        ip: getClientKey(req),
+      }),
       signal: controller.signal,
     });
 
     if (!upstream.ok) {
+      if (upstream.status === 429) {
+        return json(res, 429, { ok: false, error: 'Demasiadas solicitudes. Intenta nuevamente en un momento.' });
+      }
       return json(res, 502, { ok: false, error: 'El asistente no está disponible en este momento.' });
     }
-    const payloadOut = await upstream.json() as { output?: unknown };
-    if (typeof payloadOut.output !== 'string' || !payloadOut.output.trim()) {
+    const payloadOut = await upstream.json() as { reply?: unknown };
+    if (typeof payloadOut.reply !== 'string' || !payloadOut.reply.trim()) {
       return json(res, 502, { ok: false, error: 'El asistente no pudo generar una respuesta.' });
     }
 
     if (idempotencyKey) {
       recentRequests.set(`duplicate:${sessionId}:${idempotencyKey}`, Date.now() + 5 * 60_000);
     }
-    return json(res, 200, { ok: true, output: payloadOut.output.slice(0, 12_000) });
+    return json(res, 200, { ok: true, output: payloadOut.reply.slice(0, 12_000) });
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
     return json(res, timedOut ? 504 : 502, { ok: false, error: timedOut ? 'La respuesta tardó demasiado.' : 'No fue posible contactar el asistente.' });

@@ -10,8 +10,8 @@ const LEGAL_CONTENT: Record<LegalKind, { title: string; eyebrow: string; paragra
     paragraphs: [
       "Urban Sport Store informa de manera transparente cómo trata los datos personales dentro de su actividad comercial.",
       "La medición opcional del sitio se ofrece por separado del newsletter: Analítica habilita Google Analytics 4 y Marketing habilita Meta Pixel. Estas etiquetas reciben eventos de producto y compra con datos comerciales de artículos, sin nombres, correos, teléfonos ni direcciones. La elección se puede cambiar desde Preferencias de privacidad en el pie de página.",
-      "Como titular puedes conocer, actualizar y rectificar tus datos, solicitar prueba de la autorización, conocer el uso dado, presentar consultas o reclamos y solicitar la revocatoria o supresión cuando proceda.",
-      "Para ejercer estos derechos, utiliza los canales de contacto publicados en esta tienda. Responsable del tratamiento: [COMPLETAR]. Autoridad de atención: [COMPLETAR].",
+      "De acuerdo con la Ley 1581 de 2012, como titular puedes conocer, actualizar y rectificar tus datos, solicitar prueba de la autorización, conocer el uso dado, presentar consultas o reclamos y solicitar la revocatoria o supresión cuando proceda.",
+      "Para ejercer estos derechos debes presentar una consulta o reclamo ante el responsable del tratamiento. La autoridad colombiana de protección de datos personales es la Superintendencia de Industria y Comercio (SIC); antes de acudir a ella, debes agotar el trámite ante el responsable.",
     ],
   },
   terms: {
@@ -50,8 +50,9 @@ const LEGAL_CONTENT: Record<LegalKind, { title: string; eyebrow: string; paragra
     paragraphs: [
       "Esta tienda puede utilizar tecnologias esenciales para mantener la sesion, el carrito y preferencias tecnicas necesarias para operar.",
       "Las categorias opcionales son Analitica (Google Analytics 4) y Marketing (Meta Pixel); empiezan desactivadas, se eligen por separado y no dependen del consentimiento del newsletter. Sin una eleccion no se descargan sus etiquetas ni se envian eventos a esos proveedores.",
-      "Al retirar una elección se bloquean los eventos futuros y se elimina desde esta tienda las cookies propias de medición disponibles en el navegador.",
-      "Plazo de conservación de registros de consentimiento: [COMPLETAR]. Finalidad del tratamiento: [COMPLETAR]. Transferencias a proveedores externos: [COMPLETAR].",
+      "La elección se conserva en el almacenamiento local del navegador. La tienda también registra un identificador aleatorio, las categorías elegidas, la versión del aviso y la acción realizada para dejar constancia de la autorización, el rechazo o su cambio.",
+      "Los eventos de medición describen actividad de navegación y comercio, como productos consultados o compras confirmadas; no incluyen intencionalmente nombres, correos, teléfonos ni direcciones. El identificador aleatorio y los datos de navegación aún pueden ser datos personales seudonimizados.",
+      "Al retirar una elección se bloquean los eventos futuros y se eliminan las cookies propias de medición que el navegador permite borrar. Google y Meta pueden conservar cookies gestionadas en sus dominios y tratar los datos conforme a sus propias políticas, incluso fuera de Colombia.",
     ],
   },
   payments: {

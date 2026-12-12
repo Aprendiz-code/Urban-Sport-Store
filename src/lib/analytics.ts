@@ -44,7 +44,7 @@ export interface ConsentStorage {
   setItem: (key: string, value: string) => void;
 }
 
-export const ANALYTICS_CONSENT_STORAGE_KEY = 'urban-sport-store:analytics-consent:v1';
+export const ANALYTICS_CONSENT_STORAGE_KEY = 'urban-sport-store:analytics-consent:v2';
 const PURCHASE_DEDUPE_STORAGE_KEY = 'urban-sport-store:analytics-purchase-ids:v1';
 const DENIED_CONSENT: AnalyticsConsent = { analytics: false, marketing: false };
 const META_EVENT_NAMES: Record<CommerceEventName, MetaEventName> = {
@@ -382,7 +382,7 @@ async function persistCookieConsent(next: AnalyticsConsent, previous: AnalyticsC
         anonymousId: getAnonymousId(),
         analyticsConsent: next.analytics,
         marketingConsent: next.marketing,
-        noticeVersion: '1',
+        noticeVersion: '2',
         action,
       }),
     });
