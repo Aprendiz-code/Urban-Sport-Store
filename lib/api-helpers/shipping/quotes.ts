@@ -92,6 +92,7 @@ export default async function handler(req: any, res: any) {
     }
     const rate = rates[0] as any;
     const rateSnapshot = {
+      pricingModel: 'urban_sport_store_tariffs_v1',
       originCode: rate.origin_code,
       originCity: rate.origin_city,
       originDepartment: rate.origin_department,
@@ -110,6 +111,10 @@ export default async function handler(req: any, res: any) {
       validFrom: rate.valid_from,
       validUntil: rate.valid_until,
     };
+    const tariffProductsSnapshot = productsSnapshot.map((product) => ({
+      ...product,
+      unitWeightGrams: product.realWeightGrams,
+    }));
     const quoteSnapshot = {
       id: quoteId,
       provider: 'coordinadora',
@@ -136,7 +141,7 @@ export default async function handler(req: any, res: any) {
       rate: rateSnapshot,
       address: addressSnapshot,
       items: itemsSnapshot,
-      products: productsSnapshot,
+      products: tariffProductsSnapshot,
       expiresAt,
     };
     const { error: insertError } = await supabaseAdmin.from('shipping_quotes').insert({
@@ -153,9 +158,9 @@ export default async function handler(req: any, res: any) {
       destination_code: result.destination.code,
       address_snapshot: addressSnapshot,
       items_snapshot: itemsSnapshot,
-      products_snapshot: productsSnapshot,
+      products_snapshot: tariffProductsSnapshot,
       subtotal_cop: result.subtotalCop,
-      rate_id: rate.id,
+      rate_id: null,
       rate_snapshot: rateSnapshot,
       quote_snapshot: quoteSnapshot,
       expires_at: expiresAt,
