@@ -75,6 +75,27 @@ import Toaster from './components/LazyToaster';
 import { toast } from '../lib/lazyToast';
 import type { Address as DomainAddress, GuestCartItem, Order, Product as DomainProduct, ShippingDestination } from '../types/domain';
 import paymentMethodsImage from "../../logo medios de pago/payment-methods-transparent.webp";
+import nikeLogo from "../../logos marca/logo nike.webp";
+import adidasLogo from "../../logos marca/logo adidas.webp";
+import newBalanceLogo from "../../logos marca/logo new balance.webp";
+import pumaLogo from "../../logos marca/logo puma.webp";
+import underArmourLogo from "../../logos marca/logo under armour.webp";
+import reebokLogo from "../../logos marca/logo reebok.webp";
+import asicsLogo from "../../logos marca/logo asics.webp";
+import onCloudLogo from "../../logos marca/logo oncloud.webp";
+
+const BRAND_LOGOS: Record<string, { name: string; src: string }> = {
+  nike: { name: "Nike", src: nikeLogo },
+  adidas: { name: "Adidas", src: adidasLogo },
+  "new balance": { name: "New Balance", src: newBalanceLogo },
+  puma: { name: "Puma", src: pumaLogo },
+  "under armour": { name: "Under Armour", src: underArmourLogo },
+  reebok: { name: "Reebok", src: reebokLogo },
+  asics: { name: "Asics", src: asicsLogo },
+  "on cloud": { name: "On Cloud", src: onCloudLogo },
+};
+
+const BRAND_ORDER = ["nike", "adidas", "new balance", "puma", "under armour", "reebok", "asics", "on cloud"];
 
 const CATEGORY_CARD_IMAGES = {
   men: "https://geapxdyyfmygqrqfnier.supabase.co/storage/v1/object/public/products/category-cards/tenis-hombre.jpg",
@@ -1527,6 +1548,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
   const newArrivals = newArrivalsProducts;
   const onSale = saleProducts;
   const homeCategories = HOME_COLLECTIONS;
+  const orderedBrands = BRAND_ORDER.map((key) => BRAND_LOGOS[key]);
   const runningCategory = categories.find((category) => category.name.toLowerCase().includes("running"))?.name
     ?? products.find((product) => product.subcategory.toLowerCase().includes("running"))?.category
     ?? "Tenis Hombre";
@@ -1680,6 +1702,40 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
           </div>
         </div>
       </section>
+
+      {orderedBrands.length > 0 && (
+        <section className="border-b border-slate-200 bg-white py-8" aria-labelledby="home-brands-title">
+          <div className="home-shell">
+            <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#1e3a8a]">Marcas disponibles</p>
+            <h2 id="home-brands-title" className="sr-only">Marcas disponibles en Urban Sport Store</h2>
+            <HorizontalProductCarousel
+              autoScroll
+              continuous
+              showControls={false}
+              gap="md"
+              className="home-brands-carousel"
+            >
+              {[0, 1].flatMap((loop) => orderedBrands.map((brand) => (
+                <div
+                  key={`${loop}-${brand.name}`}
+                  className="flex min-h-28 shrink-0 snap-center items-center justify-center bg-transparent px-4 py-3 w-[calc(50%-6px)] sm:w-[calc(33.333%-9px)] md:w-[calc(25%-12px)] lg:w-[calc(20%-13px)]"
+                  title={brand.name}
+                  aria-label={loop === 0 ? `Marca ${brand.name}` : undefined}
+                  aria-hidden={loop === 1 ? true : undefined}
+                >
+                  <img
+                    src={brand.src}
+                    alt={loop === 0 ? `Logo de ${brand.name}` : ""}
+                    loading="lazy"
+                    decoding="async"
+                    className="max-h-[72px] w-full max-w-[12rem] object-contain"
+                  />
+                </div>
+              )))}
+            </HorizontalProductCarousel>
+          </div>
+        </section>
+      )}
 
       <section id="home-featured" className="home-featured">
         <div className="home-shell home-featured__inner">
@@ -1939,7 +1995,7 @@ function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => 
   const maps: Record<Exclude<View, "home" | "catalog" | "product" | "checkout" | "payment-return" | "login" | "register" | "account" | "admin-login" | "admin" | "password-reset">, { title: string; paragraph: string } > = {
     privacy: {
       title: "Política de privacidad",
-      paragraph: "Urban Sport Store recolecta la información necesaria para procesar tus pedidos, mejorar tu experiencia de compra y comunicarte con respecto a envíos, cambios, promociones y atención al cliente. Usamos tus datos solo para fines operativos y de servicio, nunca para terceros ajenos a la operación comercial. Tienes derecho a acceder, corregir, actualizar o solicitar la eliminación de tus datos personales de acuerdo con la normativa aplicable.",
+      paragraph: "Tratamos los datos personales que proporcionas para gestionar pedidos, pagos, envíos, cambios, devoluciones y solicitudes de atención. El envío de novedades comerciales requiere autorización. De acuerdo con la Ley 1581 de 2012, puedes conocer, actualizar y rectificar tus datos, solicitar prueba de autorización y conocer el uso dado. Para ejercer estos derechos, presenta una consulta o reclamo por los canales de contacto publicados en esta tienda. Si no obtienes respuesta satisfactoria, puedes acudir a la Superintendencia de Industria y Comercio después de agotar el trámite ante el responsable.",
     },
     terms: {
       title: "Términos y condiciones",
@@ -1965,7 +2021,6 @@ function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16 pt-28 sm:px-6">
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_18px_45px_-30px_rgba(15,23,42,0.35)] sm:p-8">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#1e3a8a]">Configuración pendiente</p>
         <h1 className="font-display text-3xl text-slate-900 sm:text-4xl">{item.title}</h1>
         <p className="mt-4 text-base leading-relaxed text-slate-600">{item.paragraph}</p>
         <div className="mt-6 flex flex-wrap gap-3">
