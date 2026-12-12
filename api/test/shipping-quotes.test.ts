@@ -238,12 +238,17 @@ describe('POST /api/shipping/quotes', () => {
       carrier: 'coordinadora',
       currency: 'COP',
       amount_cop: 25161,
-      rate_id: 'medellin-rate',
+      rate_id: null,
       status: 'issued',
       address_snapshot: { ...requestBody.address, city: medellin.municipality, state: medellin.department },
       items_snapshot: [{ productId, quantity: 4 }],
     });
+    expect(mocks.insertedQuote.rate_snapshot.pricingModel).toBe('urban_sport_store_tariffs_v1');
+    expect(mocks.insertedQuote.products_snapshot).toEqual([
+      expect.objectContaining({ realWeightGrams: 1000, unitWeightGrams: 1000 }),
+    ]);
     expect(mocks.insertedQuote.quote_snapshot.pricingModel).toBe('urban_sport_store_tariffs_v1');
+    expect(mocks.insertedQuote.quote_snapshot.products).toEqual(mocks.insertedQuote.products_snapshot);
     expect(Date.parse(payload.data.quote.expiresAt) - Date.now()).toBeGreaterThan(29 * 60_000);
     expect(Date.parse(payload.data.quote.expiresAt) - Date.now()).toBeLessThanOrEqual(30 * 60_000);
   });

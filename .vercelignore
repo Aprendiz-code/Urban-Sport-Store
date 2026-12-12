@@ -84,3 +84,4 @@ supabase-local-validation/**
 supabase-staging/**
 test-results/**
 supabase/supabase/.temp/**
+supa.json
