@@ -1865,6 +1865,15 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
             <p>Elige entre medios electrónicos y pago contra entrega según disponibilidad para tu pedido.</p>
             <span className="home-value-card__footnote">También puedes pagar contra entrega.</span>
           </article>
+          <article className="home-value-card">
+            <div className="home-value-card__icon">
+              <Package size={20} aria-hidden="true" />
+            </div>
+            <p className="home-value-card__eyebrow">Antes de comprar</p>
+            <h3>Información del producto</h3>
+            <p>Revisa las imágenes, tallas y disponibilidad publicadas en cada ficha antes de completar tu compra.</p>
+            <button type="button" className="home-value-card__link" onClick={() => onNavigate("catalog")}>Explorar catálogo <ArrowRight size={15} aria-hidden="true" /></button>
+          </article>
           </div>
         </div>
       </section>

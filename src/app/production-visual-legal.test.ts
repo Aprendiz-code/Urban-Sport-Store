@@ -15,6 +15,8 @@ describe('Production visual and legal updates', () => {
 
   it('removes pending copy and accurately names data rights and contact path', () => {
     expect(appSource).not.toContain('Configuración pendiente');
+    expect(appSource).toContain('<h3>Información del producto</h3>');
+    expect(appSource).toContain('Explorar catálogo');
     expect(appSource).toContain('view === "privacy" || view === "terms" || view === "shipping" || view === "returns" || view === "contact"');
     expect(appSource).toContain('Ley 1581 de 2012');
     expect(appSource).toContain('Superintendencia de Industria y Comercio');
