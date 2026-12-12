@@ -89,7 +89,7 @@ type View =
   | "home" | "catalog" | "product" | "checkout" | "payment-return"
   | "login" | "register" | "account"
   | "admin-login" | "admin" | "password-reset"
-  | "privacy" | "terms" | "shipping" | "returns" | "contact";
+  | "privacy" | "terms" | "shipping" | "returns" | "contact" | "cookies";
 type ProductsStatus = "loading" | "ready" | "error";
 function getInitialView(): View {
   if (typeof window === "undefined") return "home";
@@ -107,6 +107,7 @@ function getInitialView(): View {
   if (pathname === "/privacidad") return "privacy";
   if (pathname === "/terminos") return "terms";
   if (pathname === "/politica-de-privacidad") return "privacy";
+  if (pathname === "/politica-de-cookies-y-almacenamiento-local") return "cookies";
   if (pathname === "/terminos-y-condiciones") return "terms";
   if (pathname === "/envios") return "shipping";
   if (pathname === "/cambios-y-devoluciones") return "returns";
@@ -1914,6 +1915,7 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
                   <li><a href="#returns-policy" className="flex min-h-10 w-full items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cambios y devoluciones</a></li>
                   <li><button type="button" onClick={() => onNavigate("terms")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Términos y condiciones</button></li>
                   <li><button type="button" onClick={() => onNavigate("privacy")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Política de privacidad</button></li>
+                  <li><button type="button" onClick={() => onNavigate("cookies")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cookies y almacenamiento local</button></li>
                   <li><button type="button" onClick={() => onNavigate("shipping")} className="min-h-10 w-full text-left text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Envíos</button></li>
                 </ul>
                 <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
@@ -1936,10 +1938,17 @@ function CartDrawer({ cart, onClose, onUpdate, onRemove, onCheckout, unavailable
 }
 
 function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => void }) {
+  const responsibleName = STORE_CONFIG.responsibleName.trim();
+  const responsibleAddress = STORE_CONFIG.responsibleAddress.trim();
+  const responsibleIdentity = `${responsibleName ? `${responsibleName}, ` : ""}persona natural, titular de la tienda Urban Sport Store, NIT ${STORE_CONFIG.nit}${responsibleAddress ? `, dirección ${responsibleAddress}` : ""}`;
   const maps: Record<Exclude<View, "home" | "catalog" | "product" | "checkout" | "payment-return" | "login" | "register" | "account" | "admin-login" | "admin" | "password-reset">, { title: string; paragraph: string } > = {
     privacy: {
       title: "Política de privacidad",
-      paragraph: "Urban Sport Store recolecta la información necesaria para procesar tus pedidos, mejorar tu experiencia de compra y comunicarte con respecto a envíos, cambios, promociones y atención al cliente. Usamos tus datos solo para fines operativos y de servicio, nunca para terceros ajenos a la operación comercial. Tienes derecho a acceder, corregir, actualizar o solicitar la eliminación de tus datos personales de acuerdo con la normativa aplicable.",
+      paragraph: `El responsable del tratamiento es ${responsibleIdentity}. Tratamos los datos necesarios para gestionar compras y pagos; puedes pagar con Wompi o contra entrega. Supabase aloja la base de datos de la tienda y Wompi procesa los pagos, por lo que ambos proveedores pueden tratar los datos necesarios para prestar esos servicios.\n\nEl correo que ingresas en “Recibe novedades” se utiliza para enviarte novedades de la tienda. Puedes solicitar la baja de ese envío escribiendo al correo de contacto.\n\nEl sitio no utiliza analítica ni publicidad de terceros ni cookies de seguimiento. Se utiliza almacenamiento local del navegador para el carrito, las direcciones, el destino de envío y un registro local de auditoría.\n\nPuedes presentar consultas y reclamos y ejercer tus derechos sobre datos personales conforme a la Ley 1581 de 2012 y sus normas reglamentarias.`,
+    },
+    cookies: {
+      title: "Política de cookies y almacenamiento local",
+      paragraph: `El responsable del tratamiento es ${responsibleIdentity}. Este sitio no utiliza cookies de seguimiento ni cookies de analítica o publicidad de terceros.\n\nPara el funcionamiento de la tienda, el navegador guarda localmente información del carrito, direcciones, destino de envío y un registro local de auditoría mediante localStorage.\n\nLos pagos pueden realizarse con Wompi o contra entrega. Wompi procesa los pagos y Supabase aloja la base de datos; estos proveedores pueden tratar los datos necesarios para prestar sus servicios. Para ejercer tus derechos sobre datos personales, consulta la Política de privacidad.`,
     },
     terms: {
       title: "Términos y condiciones",
@@ -1955,7 +1964,7 @@ function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => 
     },
     contact: {
       title: "Contacto",
-      paragraph: "Para asesoría, soporte, pedidos y seguimiento, puedes escribirnos al correo Urbansportstore@outlook.com. También puedes comunicarte por el canal oficial de WhatsApp o redes sociales de Urban Sport Store para consultas rápidas y atención personalizada. Nuestro horario de atención es de lunes a sábado, con respuesta en el menor tiempo posible.",
+      paragraph: "Puedes contactar a Urban Sport Store por correo electrónico o WhatsApp.",
     },
   };
 
@@ -1965,9 +1974,25 @@ function LegalPage({ kind, onNavigate }: { kind: View; onNavigate: (v: View) => 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16 pt-28 sm:px-6">
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_18px_45px_-30px_rgba(15,23,42,0.35)] sm:p-8">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#1e3a8a]">Configuración pendiente</p>
         <h1 className="font-display text-3xl text-slate-900 sm:text-4xl">{item.title}</h1>
-        <p className="mt-4 text-base leading-relaxed text-slate-600">{item.paragraph}</p>
+        {item.paragraph.split("\n\n").map((paragraph) => (
+          <p key={paragraph} className="mt-4 whitespace-pre-line text-base leading-relaxed text-slate-600">{paragraph}</p>
+        ))}
+        {(kind === "contact" || kind === "privacy" || kind === "cookies") && (
+          <div className="mt-6 space-y-3 text-sm text-slate-700">
+            <p>
+              <span className="font-semibold">Correo para consultas y reclamos: </span>
+              <a className="underline underline-offset-2" href={`mailto:${STORE_CONFIG.contactEmail}`}>{STORE_CONFIG.contactEmail}</a>
+            </p>
+            <p>
+              <span className="font-semibold">WhatsApp: </span>
+              <a className="underline underline-offset-2" href={STORE_CONFIG.whatsappUrl} target="_blank" rel="noreferrer">{STORE_CONFIG.contactPhone}</a>
+            </p>
+          </div>
+        )}
+        {(kind === "privacy" || kind === "cookies") && responsibleAddress && (
+          <p className="mt-4 text-sm text-slate-700">Dirección: {responsibleAddress}</p>
+        )}
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="button" onClick={() => onNavigate("home")} className="min-h-11 rounded-xl bg-[#bfdbfe] px-5 py-3 text-sm font-bold text-[#0b1220] hover:bg-[#a8caff]">Volver a la home</button>
           <button type="button" onClick={() => onNavigate("catalog")} className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-100">Explorar catálogo</button>
@@ -6106,6 +6131,7 @@ export default function App() {
       "admin-login": `Administración | ${STORE_CONFIG.brand}`,
       admin: `Administración | ${STORE_CONFIG.brand}`,
       privacy: `Privacidad | ${STORE_CONFIG.brand}`,
+      cookies: `Cookies | ${STORE_CONFIG.brand}`,
       terms: `Términos | ${STORE_CONFIG.brand}`,
       shipping: `Envíos | ${STORE_CONFIG.brand}`,
       returns: `Cambios y devoluciones | ${STORE_CONFIG.brand}`,
@@ -6635,6 +6661,7 @@ export default function App() {
           "admin-login": "/admin/login",
           admin: "/admin",
           privacy: "/privacidad",
+          cookies: STORE_CONFIG.cookiePolicyPath,
           terms: "/terminos",
           shipping: "/envios",
           returns: "/cambios-y-devoluciones",
@@ -6885,6 +6912,9 @@ export default function App() {
       {view === "register" && <LoginPage isRegister={true} onNavigate={handleLoginNavigation} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "admin-login" && <LoginPage isRegister={false} onNavigate={navigate} onLogin={handleAuthSuccess} headerOffset={headerOffset} />}
       {view === "password-reset" && <PasswordRecoveryPage onNavigate={navigate} />}
+      {(view === "privacy" || view === "terms" || view === "shipping" || view === "returns" || view === "contact" || view === "cookies") && (
+        <LegalPage kind={view} onNavigate={navigate} />
+      )}
       {view === "account" && (
         <AccountPage
           onNavigate={navigate}
